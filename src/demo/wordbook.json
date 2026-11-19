@@ -1,0 +1,644 @@
+{
+ "id": "demo-g9-u1",
+ "name": "九年级上册 Unit 1（示例）",
+ "words": [
+  {
+   "id": "bring about|",
+   "word": "bring about",
+   "phonetic": "",
+   "pos": "",
+   "meaning": "带来；引起",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "rough|adj.",
+   "word": "rough",
+   "phonetic": "/rʌf/",
+   "pos": "adj.",
+   "meaning": "崎岖的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "be covered with|",
+   "word": "be covered with",
+   "phonetic": "",
+   "pos": "",
+   "meaning": "被……覆盖",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "sandstorm|n.",
+   "word": "sandstorm",
+   "phonetic": "/ˈsændstɔːm/",
+   "pos": "n.",
+   "meaning": "沙尘暴",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "farmland|n.",
+   "word": "farmland",
+   "phonetic": "/ˈfɑːmlænd/",
+   "pos": "n.",
+   "meaning": "耕地",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "shortage|n.",
+   "word": "shortage",
+   "phonetic": "/ˈʃɔːtɪdʒ/",
+   "pos": "n.",
+   "meaning": "短缺",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "lack|n.",
+   "word": "lack",
+   "phonetic": "/læk/",
+   "pos": "n.",
+   "meaning": "缺乏",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "bush|n.",
+   "word": "bush",
+   "phonetic": "/bʊʃ/",
+   "pos": "n.",
+   "meaning": "灌木",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "root|n.",
+   "word": "root",
+   "phonetic": "/ruːt/",
+   "pos": "n.",
+   "meaning": "根",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "soil|n.",
+   "word": "soil",
+   "phonetic": "/sɔɪl/",
+   "pos": "n.",
+   "meaning": "土壤",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "sandy|adj.",
+   "word": "sandy",
+   "phonetic": "/ˈsændi/",
+   "pos": "adj.",
+   "meaning": "铺满沙子的；含沙的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "government|n.",
+   "word": "government",
+   "phonetic": "/ˈgʌvənmənt/",
+   "pos": "n.",
+   "meaning": "政府",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "support|n. & v.",
+   "word": "support",
+   "phonetic": "/səˈpɔːt/",
+   "pos": "n. & v.",
+   "meaning": "支持",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "corn|n.",
+   "word": "corn",
+   "phonetic": "/kɔːn/",
+   "pos": "n.",
+   "meaning": "玉米；谷物",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "high-tech|adj.",
+   "word": "high-tech",
+   "phonetic": "/ˌhaɪˈtek/",
+   "pos": "adj.",
+   "meaning": "高科技的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "greenhouse|n.",
+   "word": "greenhouse",
+   "phonetic": "/ˈgriːnhaʊs/",
+   "pos": "n.",
+   "meaning": "温室",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "highway|n.",
+   "word": "highway",
+   "phonetic": "/ˈhaɪweɪ/",
+   "pos": "n.",
+   "meaning": "公路",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "railway|n.",
+   "word": "railway",
+   "phonetic": "/ˈreɪlweɪ/",
+   "pos": "n.",
+   "meaning": "铁路",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "attraction|n.",
+   "word": "attraction",
+   "phonetic": "/əˈtrækʃn/",
+   "pos": "n.",
+   "meaning": "向往的地方；吸引力",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "product|n.",
+   "word": "product",
+   "phonetic": "/ˈprɒdʌkt/",
+   "pos": "n.",
+   "meaning": "产品",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "greatly|adv.",
+   "word": "greatly",
+   "phonetic": "/ˈgreɪtli/",
+   "pos": "adv.",
+   "meaning": "大大地；非常",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "socialist|adj.",
+   "word": "socialist",
+   "phonetic": "/ˈsəʊʃəlɪst/",
+   "pos": "adj.",
+   "meaning": "社会主义的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "socialist|n.",
+   "word": "socialist",
+   "phonetic": "/ˈsəʊʃəlɪst/",
+   "pos": "n.",
+   "meaning": "社会主义者",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "e-payment|n.",
+   "word": "e-payment",
+   "phonetic": "/iːˈpeɪmənt/",
+   "pos": "n.",
+   "meaning": "电子支付",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "housing|n.",
+   "word": "housing",
+   "phonetic": "/ˈhaʊzɪŋ/",
+   "pos": "n.",
+   "meaning": "住房；住宅",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "digital|adj.",
+   "word": "digital",
+   "phonetic": "/ˈdɪdʒɪtl/",
+   "pos": "adj.",
+   "meaning": "电子的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "audio|adj.",
+   "word": "audio",
+   "phonetic": "/ˈɔːdiəʊ/",
+   "pos": "adj.",
+   "meaning": "音频的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "audio|n.",
+   "word": "audio",
+   "phonetic": "/ˈɔːdiəʊ/",
+   "pos": "n.",
+   "meaning": "音频",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "dirt|n.",
+   "word": "dirt",
+   "phonetic": "/dɜːt/",
+   "pos": "n.",
+   "meaning": "泥土；尘土",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "track|n.",
+   "word": "track",
+   "phonetic": "/træk/",
+   "pos": "n.",
+   "meaning": "小路；轨道",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "wide|adj.",
+   "word": "wide",
+   "phonetic": "/waɪd/",
+   "pos": "adj.",
+   "meaning": "宽的；宽阔的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "link|n.",
+   "word": "link",
+   "phonetic": "/lɪŋk/",
+   "pos": "n.",
+   "meaning": "交通路线；联系",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "link|v.",
+   "word": "link",
+   "phonetic": "/lɪŋk/",
+   "pos": "v.",
+   "meaning": "连接",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "port|n.",
+   "word": "port",
+   "phonetic": "/pɔːt/",
+   "pos": "n.",
+   "meaning": "港口",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "capital|n.",
+   "word": "capital",
+   "phonetic": "/ˈkæpɪtl/",
+   "pos": "n.",
+   "meaning": "首都",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "kenyan|n. & adj.",
+   "word": "Kenyan",
+   "phonetic": "/ˈkenjən/",
+   "pos": "n. & adj.",
+   "meaning": "肯尼亚人；肯尼亚的；肯尼亚人的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "benefit|v.",
+   "word": "benefit",
+   "phonetic": "/ˈbenɪfɪt/",
+   "pos": "v.",
+   "meaning": "得益于；使受益",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "benefit|n.",
+   "word": "benefit",
+   "phonetic": "/ˈbenɪfɪt/",
+   "pos": "n.",
+   "meaning": "优势；益处",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "be happy with|",
+   "word": "be happy with",
+   "phonetic": "",
+   "pos": "",
+   "meaning": "对……感到满意",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "convenient|adj.",
+   "word": "convenient",
+   "phonetic": "/kənˈviːniənt/",
+   "pos": "adj.",
+   "meaning": "方便的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "business|n.",
+   "word": "business",
+   "phonetic": "/ˈbɪznəs/",
+   "pos": "n.",
+   "meaning": "生意；商业",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "ease|n.",
+   "word": "ease",
+   "phonetic": "/iːz/",
+   "pos": "n.",
+   "meaning": "容易；自在",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "with ease|",
+   "word": "with ease",
+   "phonetic": "",
+   "pos": "",
+   "meaning": "轻而易举地",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "lorry|n.",
+   "word": "lorry",
+   "phonetic": "/ˈlɒri/",
+   "pos": "n.",
+   "meaning": "卡车",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "manager|n.",
+   "word": "manager",
+   "phonetic": "/ˈmænɪdʒə(r)/",
+   "pos": "n.",
+   "meaning": "经理",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "conclusion|n.",
+   "word": "conclusion",
+   "phonetic": "/kənˈkluːʒn/",
+   "pos": "n.",
+   "meaning": "总结",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "narrow|adj.",
+   "word": "narrow",
+   "phonetic": "/ˈnærəʊ/",
+   "pos": "adj.",
+   "meaning": "狭窄的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "villager|n.",
+   "word": "villager",
+   "phonetic": "/ˈvɪlɪdʒə(r)/",
+   "pos": "n.",
+   "meaning": "村民",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "the olympics|n.",
+   "word": "the Olympics",
+   "phonetic": "/əˈlɪmpɪks/",
+   "pos": "n.",
+   "meaning": "(= the Olympic Games) 奥林匹克运动会",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "lead|v. (led /led/, led)",
+   "word": "lead",
+   "phonetic": "/liːd/",
+   "pos": "v. (led /led/, led)",
+   "meaning": "带领；过 (某种生活)",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "lead|n.",
+   "word": "lead",
+   "phonetic": "/liːd/",
+   "pos": "n.",
+   "meaning": "领先地位；主角",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "man-made|adj.",
+   "word": "man-made",
+   "phonetic": "/ˌmænˈmeɪd/",
+   "pos": "adj.",
+   "meaning": "人造的；非天然的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "miracle|n.",
+   "word": "miracle",
+   "phonetic": "/ˈmɪrəkl/",
+   "pos": "n.",
+   "meaning": "奇迹",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "junior|adj.",
+   "word": "junior",
+   "phonetic": "/ˈdʒuːniə(r)/",
+   "pos": "adj.",
+   "meaning": "低年级的；初级的",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "flat|n.",
+   "word": "flat",
+   "phonetic": "/flæt/",
+   "pos": "n.",
+   "meaning": "公寓",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "discussion|n.",
+   "word": "discussion",
+   "phonetic": "/dɪˈskʌʃn/",
+   "pos": "n.",
+   "meaning": "讨论",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "aspect|n.",
+   "word": "aspect",
+   "phonetic": "/ˈæspekt/",
+   "pos": "n.",
+   "meaning": "方面",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  },
+  {
+   "id": "mombasa|n.",
+   "word": "Mombasa",
+   "phonetic": "/mɒˈmæsə/",
+   "pos": "n.",
+   "meaning": "蒙巴萨 (肯尼亚城市)",
+   "unit": "1",
+   "units": [
+    "1"
+   ]
+  }
+ ]
+}
