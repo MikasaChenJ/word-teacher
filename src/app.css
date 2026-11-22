@@ -272,8 +272,8 @@ button.agenda-card-main:hover { background: #f4fcf9; }
 /* 结课复习计划 */
 .review-first-slot { min-width: 0; margin: 0; padding: 0; border: 0; }
 .review-first-slot legend { margin-bottom: .45rem; padding: 0; font-weight: 700; }
-.review-plan-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-.review-plan-options .slot-chip { height: 3rem; font-size: 1.125rem; }
+.review-plan-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.review-plan-options .slot-chip { height: 2.75rem; padding-inline: .25rem; font-size: 1.05rem; white-space: nowrap; }
 .review-plan-preview { display: grid; gap: .5rem; padding: .8rem 1rem; border-radius: .8rem; background: var(--mint-soft); }
 .review-plan-dates { display: flex; flex-wrap: wrap; gap: .4rem 1rem; list-style: none; padding: 0; margin: 0; color: var(--ink-2); }
 

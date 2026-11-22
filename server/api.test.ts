@@ -150,7 +150,10 @@ describe('数据', () => {
       { type: 'add-student', id: 'Z', note: '', wordbookId: null, now: 1 }, // 没有 name：reducer 里会抛 TypeError
       { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 5, dueOn: '2026-02-30', dueTime: '16:30' } },
       { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 5, dueOn: '2026-03-01', dueTime: '' } },
-      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 7, dueOn: '2026-03-01', dueTime: '16:30' } },
+      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 0, dueOn: '2026-03-01', dueTime: '16:30' } },
+      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 11, dueOn: '2026-03-01', dueTime: '16:30' } },
+      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 2.5, dueOn: '2026-03-01', dueTime: '16:30' } },
+      { type: 'rebuild-review-plan', lessonId: 'L1', studentId: 'A', plan: { count: 11, dueOn: '2026-03-01', dueTime: '16:30' } },
     ]
     for (const action of bad) {
       const r = await call('POST', '/api/data/action', { headers: WRITE, body: { action } })

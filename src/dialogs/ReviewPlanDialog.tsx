@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Dialog } from '../components/Dialog'
-import { defaultSlot, DEFAULT_REVIEW_PLAN_COUNT, isValidReviewPlan, rebuiltReviewSlots, REVIEW_PLAN_COUNTS, reviewPlanDates, slotLabel, type ReviewPlan, type ReviewPlanCount } from '../data/review'
+import { defaultSlot, DEFAULT_REVIEW_PLAN_COUNT, isValidReviewPlan, MAX_REVIEW_PLAN_COUNT, rebuiltReviewSlots, REVIEW_PLAN_COUNTS, reviewPlanDates, slotLabel, type ReviewPlan, type ReviewPlanCount } from '../data/review'
 import type { ReviewTask } from '../data/types'
 
 type Props = {
@@ -12,7 +12,11 @@ type Props = {
 }
 
 export function ReviewPlanDialog({ lessonStartedAt, wordCount, rebuild, onCancel, onConfirm }: Props) {
-  const [count, setCount] = useState<ReviewPlanCount>(() => rebuild?.tasks.some((task) => task.n > 5 && task.n <= 10) ? 10 : DEFAULT_REVIEW_PLAN_COUNT)
+  // 重新生成时默认选这节课已经排到的次数（超过 10 次的补排不算），没排过就是默认 5 次。
+  const [count, setCount] = useState<ReviewPlanCount>(() => {
+    const planned = Math.max(0, ...(rebuild?.tasks ?? []).map((task) => task.n).filter((n) => n <= MAX_REVIEW_PLAN_COUNT))
+    return planned > 0 ? planned : DEFAULT_REVIEW_PLAN_COUNT
+  })
   const [firstSlot, setFirstSlot] = useState(() => defaultSlot(lessonStartedAt))
   const [saving, setSaving] = useState(false)
   const plan = { count, ...firstSlot }

@@ -4,7 +4,7 @@ import { applyLessonResult, buildPretestWords, progressKey, statusesOf, UNMASTER
 import { parseData } from '../src/data/schema'
 import { applyAction, DATA_KEY, loadData, saveData } from '../src/data/storage'
 import type { AppData, ReviewTask, Wordbook } from '../src/data/types'
-import { addDays, dueReviews, localDate, nextReview, reviewState, reviewWords } from '../src/data/review'
+import { addDays, DEFAULT_REVIEW_PLAN_COUNT, dueReviews, isValidReviewPlan, isValidReviewPlanCount, lessonOriginLabel, lessonReviewTotal, localDate, nextReview, REVIEW_PLAN_COUNTS, reviewOrdinalLabel, reviewState, reviewWords } from '../src/data/review'
 import { finishLesson, makeWords, startLesson } from './helpers'
 
 const book = (n = 30): Wordbook => ({ id: 'B1', name: '测试词库', importedAt: 0, words: makeWords(n) })
@@ -291,6 +291,37 @@ describe('抗遗忘', () => {
     expect(got.reviews.map((t) => t.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(got.reviews.map((t) => t.dueTime)).toEqual(['16:30', ...Array(9).fill(null)])
     expect(dataReducer(got, { type: 'finish-lesson', lesson, reviewPlan: { ...reviewPlan, count: 5 } })).toBe(got)
+  })
+
+  it('1–10 次都能选：按标准间隔取前 N 次，0、11、小数和非数字不接受', () => {
+    const d = withStudent()
+    const lesson = { ...lessonOf(d), finishedAt: day(2026, 12, 25) }
+    const one = dataReducer(d, { type: 'finish-lesson', lesson, reviewPlan: { count: 1, dueOn: '2026-12-31', dueTime: '16:30' } })
+    expect(one.reviews.map((t) => [t.n, t.dueOn, t.dueTime])).toEqual([[1, '2026-12-31', '16:30']])
+    const seven = dataReducer(d, { type: 'finish-lesson', lesson, reviewPlan: { count: 7, dueOn: '2026-12-31', dueTime: '16:30' } })
+    expect(seven.reviews.map((t) => t.dueOn)).toEqual([
+      '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-04', '2027-01-06', '2027-01-09', '2027-01-13',
+    ])
+    expect(REVIEW_PLAN_COUNTS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(DEFAULT_REVIEW_PLAN_COUNT).toBe(5)
+    for (const count of REVIEW_PLAN_COUNTS) expect(isValidReviewPlanCount(count)).toBe(true)
+    for (const count of [0, 11, 2.5, -1, '5', null, undefined, Number.NaN]) expect(isValidReviewPlanCount(count)).toBe(false)
+    expect(isValidReviewPlan({ count: 11, dueOn: '2026-12-31', dueTime: '16:30' })).toBe(false)
+  })
+
+  it('「第几次（共几次）」按这节课最大的序号算；原课标签同一天多节课时带上时间', () => {
+    const d = withStudent()
+    const lesson = lessonOf(d)
+    const data = dataReducer(d, { type: 'finish-lesson', lesson, reviewPlan: { count: 7, dueOn: '2026-05-03', dueTime: '16:30' } })
+    const tasks = data.reviews.filter((t) => t.n !== 3)
+    expect(lessonReviewTotal(tasks, tasks[0]!)).toBe(7)
+    expect(reviewOrdinalLabel(2, 7)).toBe('第 2 次（共 7 次）')
+    const startedAt = new Date(2026, 10, 20, 16, 0).getTime()
+    const history = [{ id: 'L1', studentId: 'S1', startedAt }]
+    expect(lessonOriginLabel(history, 'L1')).toBe('11月20日学的课')
+    expect(lessonOriginLabel([...history, { id: 'L2', studentId: 'S1', startedAt: startedAt + 3_600_000 }], 'L1')).toBe('11月20日 16:00 学的课')
+    expect(lessonOriginLabel([...history, { id: 'L2', studentId: 'S2', startedAt }], 'L1')).toBe('11月20日学的课')
+    expect(lessonOriginLabel(history, 'nope')).toBe('原课记录缺失')
   })
 
   it('实际没学词的课只记录学前结果', () => {

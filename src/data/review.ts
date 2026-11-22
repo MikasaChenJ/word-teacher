@@ -1,5 +1,5 @@
 // 抗遗忘：生成复习计划、调整安排、写入结果。纯函数。
-import type { AppData, ReviewTask } from './types'
+import type { AppData, LessonRecord, ReviewTask } from './types'
 import type { Word } from '../lesson/types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -15,9 +15,14 @@ export function addDays(date: string, days: number): string {
   return localDate(new Date(y!, m! - 1, d! + days).getTime())
 }
 
-export const REVIEW_PLAN_COUNTS = [5, 10] as const
-export type ReviewPlanCount = (typeof REVIEW_PLAN_COUNTS)[number]
-export const DEFAULT_REVIEW_PLAN_COUNT = REVIEW_PLAN_COUNTS[0]
+/** 结课时可以选 1–10 次抗遗忘，默认 5 次。 */
+export const MAX_REVIEW_PLAN_COUNT = 10
+export const REVIEW_PLAN_COUNTS = Array.from({ length: MAX_REVIEW_PLAN_COUNT }, (_, i) => i + 1)
+export type ReviewPlanCount = number
+export const DEFAULT_REVIEW_PLAN_COUNT = 5
+
+export const isValidReviewPlanCount = (count: unknown): count is ReviewPlanCount =>
+  typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= MAX_REVIEW_PLAN_COUNT
 
 export type ReviewPlan = { count: ReviewPlanCount; dueOn: string; dueTime: string }
 
@@ -77,7 +82,7 @@ export const isValidSlot = (slot: ReviewSlot) => DATE_RE.test(slot.dueOn) && (sl
 export function isValidReviewPlan(value: unknown): value is ReviewPlan {
   if (!value || typeof value !== 'object') return false
   const { count, dueOn, dueTime } = value as Partial<ReviewPlan>
-  return (count === 5 || count === 10) && typeof dueOn === 'string' && typeof dueTime === 'string' &&
+  return isValidReviewPlanCount(count) && typeof dueOn === 'string' && typeof dueTime === 'string' &&
     isValidSlot({ dueOn, dueTime }) && addDays(dueOn, 0) === dueOn
 }
 
@@ -131,6 +136,24 @@ export const dueReviews = (data: AppData, studentId: string | null, today: strin
 /** 按安排的日期和时间排序（没选时间的排在当天最前）。 */
 export const bySlot = (a: ReviewTask, b: ReviewTask) =>
   a.dueOn.localeCompare(b.dueOn) || (a.dueTime ?? '').localeCompare(b.dueTime ?? '') || a.n - b.n
+
+/** 这节课一共安排了几次（按最大的序号算，删掉中间某次也不会让「第几次」和「共几次」对不上）。 */
+export function lessonReviewTotal(reviews: ReviewTask[], task: Pick<ReviewTask, 'lessonId' | 'studentId' | 'n'>): number {
+  return reviews.reduce((max, t) => (t.lessonId === task.lessonId && t.studentId === task.studentId ? Math.max(max, t.n) : max), task.n)
+}
+
+/** 「第 3 次（共 7 次）」 */
+export const reviewOrdinalLabel = (n: number, total: number) => `第 ${n} 次（共 ${total} 次）`
+
+/** 「11月20日学的课」；同一个学生同一天上了好几节课时带上上课时间：「11月20日 16:00 学的课」。 */
+export function lessonOriginLabel(history: Pick<LessonRecord, 'id' | 'studentId' | 'startedAt'>[], lessonId: string): string {
+  const lesson = history.find((r) => r.id === lessonId)
+  if (!lesson) return '原课记录缺失'
+  const date = localDate(lesson.startedAt)
+  const sameDay = history.some((r) => r.id !== lesson.id && r.studentId === lesson.studentId && localDate(r.startedAt) === date)
+  const d = new Date(lesson.startedAt)
+  return `${shortDate(date)}${sameDay ? ` ${pad(d.getHours())}:${pad(d.getMinutes())} ` : ''}学的课`
+}
 
 /** 所有没做的任务里安排得最早的一个（「下一次」）。 */
 export function nextReview(tasks: ReviewTask[]): ReviewTask | undefined {
