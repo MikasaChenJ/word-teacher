@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { STAGE_LABEL } from '../lesson/types'
-import { nextLabel, totalGroups, type LessonState } from '../lesson/reducer'
+import { lessonTotals, nextLabel, totalGroups, type LessonState } from '../lesson/reducer'
 import { segmentNumber } from '../lesson/flow'
 import { useLesson } from '../lesson/useLesson'
 import { stopVoice } from '../audio'
@@ -12,17 +12,15 @@ import { Listening } from '../stages/Listening'
 import { Eliminate } from '../stages/Eliminate'
 import { Posttest } from '../stages/Posttest'
 import { Summary } from '../stages/Summary'
-import { defaultSlot, ReviewSlotDialog } from '../dialogs/ReviewSlotDialog'
-import { lessonTotals } from '../lesson/reducer'
-import type { ReviewSlot } from '../data/review'
+import { ReviewPlanDialog } from '../dialogs/ReviewPlanDialog'
+import type { ReviewPlan } from '../data/review'
 
 type Props = {
   initial: LessonState
   studentName?: string
   pretestNotes?: Record<string, string>
   onExit: (state: LessonState) => void
-  /** slot：老师选的抗遗忘日期时间；null = 这次不安排 */
-  onFinish: (state: LessonState, slot: ReviewSlot | null) => void
+  onFinish: (state: LessonState, reviewPlan?: ReviewPlan) => Promise<boolean>
   /** 预览页传 false，不写入 localStorage */
   persist?: boolean
 }
@@ -39,7 +37,7 @@ function stageDetail(s: LessonState) {
 export function LessonScreen({ initial, studentName, pretestNotes, onExit, onFinish, persist = true }: Props) {
   const { state, dispatch } = useLesson(initial, persist)
   const [confirmCut, setConfirmCut] = useState(false)
-  const [planDialog, setPlanDialog] = useState(false)
+  const [planFinishedAt, setPlanFinishedAt] = useState<number | null>(null)
 
   useEffect(() => {
     stopVoice()
@@ -48,6 +46,7 @@ export function LessonScreen({ initial, studentName, pretestNotes, onExit, onFin
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (planFinishedAt !== null) return
       const typing = e.target instanceof HTMLElement && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
       if (!typing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
@@ -64,9 +63,15 @@ export function LessonScreen({ initial, studentName, pretestNotes, onExit, onFin
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('click', onClick)
     }
-  }, [dispatch])
+  }, [dispatch, planFinishedAt])
 
   const props = { state, dispatch, onCut: () => setConfirmCut(true) }
+  const studiedCount = state.stage === 'done' ? lessonTotals(state).queue.length : 0
+
+  function finish() {
+    if (studiedCount > 0) setPlanFinishedAt(state.finishedAt ?? Date.now())
+    else void onFinish(state)
+  }
 
   return (
     <>
@@ -75,6 +80,7 @@ export function LessonScreen({ initial, studentName, pretestNotes, onExit, onFin
         label={STAGE_LABEL[state.stage]}
         detail={stageDetail(state)}
         studentName={studentName}
+        inert={planFinishedAt !== null}
         onExit={() => onExit(state)}
         onUndo={() => dispatch({ type: 'undo' })}
       >
@@ -83,19 +89,17 @@ export function LessonScreen({ initial, studentName, pretestNotes, onExit, onFin
         {state.stage === 'listening' && <Listening {...props} />}
         {(state.stage === 'eliminate' || state.stage === 'segment-mix' || state.stage === 'all-mix') && <Eliminate {...props} />}
         {state.stage === 'posttest' && <Posttest {...props} />}
-        {state.stage === 'done' && <Summary state={state} onFinish={() => (lessonTotals(state).queue.length > 0 ? setPlanDialog(true) : onFinish(state, null))} onContinue={() => dispatch({ type: 'continue-lesson' })} />}
+        {state.stage === 'done' && <Summary state={state} onFinish={finish} onContinue={() => dispatch({ type: 'continue-lesson' })} />}
       </Panel>
 
-      {planDialog && (
-        <ReviewSlotDialog
-          title="安排抗遗忘？"
-          message={`这节课学了 ${lessonTotals(state).queue.length} 个词。选一个日期和时间，到时候复习这些词：`}
-          initial={defaultSlot(state.startedAt)}
-          confirmLabel="安排并完成"
-          skipLabel="这次不安排"
-          onCancel={() => setPlanDialog(false)}
-          onConfirm={(slot) => { setPlanDialog(false); onFinish(state, slot) }}
-          onSkip={() => { setPlanDialog(false); onFinish(state, null) }}
+      {planFinishedAt !== null && (
+        <ReviewPlanDialog
+          lessonStartedAt={state.startedAt}
+          wordCount={studiedCount}
+          onCancel={() => setPlanFinishedAt(null)}
+          onConfirm={async (plan) => {
+            if (await onFinish({ ...state, finishedAt: planFinishedAt }, plan)) setPlanFinishedAt(null)
+          }}
         />
       )}
 

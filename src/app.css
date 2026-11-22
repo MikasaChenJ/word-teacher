@@ -14,6 +14,21 @@
 .tabs button.is-on .num { background: var(--green-solid); color: #fff; }
 
 /* 列表行：学生、词库 */
+.home-student-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .55rem; }
+.home-student-row .home-review-btn { height: 3.3rem; border-radius: 999px; background: var(--mint-soft); }
+.home-student-row .home-review-btn:hover { background: #fff; }
+.review-lesson-list { display: grid; gap: .55rem; }
+.review-lesson-option { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem 1rem; padding: .7rem 1rem; border: 1px solid #cfe6dd; border-radius: .8rem; background: var(--mint-soft); text-align: left; cursor: pointer; }
+.review-lesson-option:hover { border-color: var(--green); }
+.review-lesson-option small { display: block; color: var(--ink-2); }
+.review-lesson-status { display: inline-flex; align-items: center; gap: .5rem; color: var(--green-deep); font-size: .95rem; }
+.review-plan-saved { color: var(--green-deep); font-weight: 650; }
+@media (max-width: 600px) {
+  .home-student-row .s-row { gap: .5rem; flex-wrap: wrap; padding: .7rem 1rem; border-radius: 1.1rem; }
+  .home-student-row .s-main { flex-basis: 100%; }
+  .home-student-row .s-go, .home-student-row .s-bar { display: none; }
+  .home-student-row .home-review-btn { padding-inline: .65rem; }
+}
 .s-row {
   display: flex; align-items: center; gap: 1.2rem; width: 100%; min-height: 5.6rem;
   padding: .7rem 1.2rem .7rem 2rem; border: .14rem solid transparent; border-radius: 999px;
@@ -201,7 +216,67 @@ button.s-row:hover { transform: translateY(-1px); }
 .rv-chip { background: #fff; }
 .rv-detail { background: #fff; }
 
-/* 选抗遗忘次数：两张并排的大选项，选中是实心绿底 */
+/* 总日程：日期是主分隔，学生行内横排复习卡片 */
+.home-nav { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .7rem; }
+.home-nav .home-agenda-btn { height: 3.3rem; padding-inline: 1.1rem; border-radius: 999px; background: #fff; border: 1px solid #a1d5c3; }
+.home-nav .home-agenda-btn:hover { border-color: var(--green); }
+.app-col:has(.review-agenda) { width: min(78rem, 100%); }
+.review-agenda { display: grid; gap: 1.15rem; padding-bottom: 1rem; }
+.agenda-search { position: relative; display: block; width: min(100%, 23rem); }
+.agenda-search .ico { position: absolute; top: 50%; left: .8rem; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+.agenda-search input { padding-left: 2.75rem; }
+.agenda-day { min-width: 0; border: 1px solid #b0dece; border-radius: 1.1rem; background: var(--mint-soft); overflow: hidden; }
+.agenda-day-head { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .8rem 1.1rem; border-bottom: 1px solid #cce5dc; }
+.agenda-day-head h2 { font-size: 1.3rem; }
+.agenda-totals { display: flex; flex-wrap: wrap; gap: .25rem .85rem; font-size: 1rem; color: var(--ink-2); }
+.agenda-totals b { color: #17604c; }
+.agenda-day.is-overdue { border-color: #dfc897; }
+.agenda-day.is-overdue .agenda-day-head { background: #fff0d2; border-color: #e9d6b3; color: #7a5200; }
+.agenda-day.is-overdue .agenda-totals b { color: inherit; }
+.agenda-student { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); align-items: start; gap: .55rem .85rem; padding: .85rem 1.1rem; }
+.agenda-student + .agenda-student { border-top: 1px solid #cce5dc; }
+.agenda-student h3 { font-size: 1.18rem; overflow-wrap: anywhere; }
+.agenda-student small { color: var(--ink-2); font-size: .95rem; }
+.agenda-cards { display: flex; align-items: stretch; flex-wrap: wrap; gap: .55rem; }
+.agenda-card { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; border-radius: .7rem; border: 1px solid #bfdfd2; background: #fff; }
+.agenda-card:not(.is-done):focus-within, .agenda-card:not(.is-done):hover { border-color: var(--green); }
+.agenda-card-main { display: grid; gap: .06rem; align-content: center; min-width: 0; padding: .55rem .75rem; border: none; border-radius: .65rem; background: none; text-align: left; }
+button.agenda-card-main { cursor: pointer; }
+button.agenda-card-main:hover { background: #f4fcf9; }
+.agenda-slot { color: #17604c; font-weight: 750; font-size: 1.24rem; }
+.agenda-origin { color: var(--ink-2); font-size: .96rem; overflow-wrap: anywhere; }
+.agenda-ordinal { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.agenda-edit { align-self: center; margin-right: .45rem; padding: .45rem; display: grid; justify-items: center; gap: .1rem; border: 0; border-radius: .55rem; background: none; color: #17604c; cursor: pointer; font-size: .84rem; white-space: nowrap; }
+.agenda-edit .ico { width: 1.28rem; height: 1.28rem; }
+.agenda-edit:hover { background: var(--mint-soft); }
+.agenda-card.is-done { background: #edf1ef; border-color: #cdd7d2; }
+.agenda-card.is-done :is(.agenda-slot, .agenda-ordinal, .agenda-done) { color: var(--ink-2); }
+.agenda-done { font-size: .88rem; }
+.agenda-empty { padding: .85rem 1.1rem; font-size: 1rem; color: var(--ink-2); }
+.agenda-past summary { width: fit-content; padding: .4rem 0; color: #17604c; font-weight: 700; cursor: pointer; }
+.agenda-past .agenda-day { margin-top: .6rem; }
+.agenda-card button:focus-visible, .agenda-past summary:focus-visible { outline: 2px solid var(--green-deep); outline-offset: -2px; }
+
+@media (max-width: 600px) {
+  .shell:has(:is(.home-nav, .review-agenda)) { padding-inline: .7rem; }
+  .panel:has(:is(.home-nav, .review-agenda)) .ribbon { width: min(22rem, 57%); }
+  .panel:has(.home-nav) .panel-right { top: 3.85rem; right: 1rem; }
+  .app-body:has(.home-nav) { margin-top: 7rem; }
+  .home-nav .tabs button { padding-inline: .95rem; }
+  .agenda-student { grid-template-columns: 1fr; }
+  .agenda-student > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .7rem; }
+  .agenda-card { flex: 1 1 14rem; }
+  .agenda-card-main { flex: 1; }
+}
+
+/* 结课复习计划 */
+.review-first-slot { min-width: 0; margin: 0; padding: 0; border: 0; }
+.review-first-slot legend { margin-bottom: .45rem; padding: 0; font-weight: 700; }
+.review-plan-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.review-plan-options .slot-chip { height: 3rem; font-size: 1.125rem; }
+.review-plan-preview { display: grid; gap: .5rem; padding: .8rem 1rem; border-radius: .8rem; background: var(--mint-soft); }
+.review-plan-dates { display: flex; flex-wrap: wrap; gap: .4rem 1rem; list-style: none; padding: 0; margin: 0; color: var(--ink-2); }
+
 .dialog-note { font-size: .9rem; font-weight: 500; color: var(--ink-3); margin-top: -.6rem; }
 
 /* 选抗遗忘的日期时间 */

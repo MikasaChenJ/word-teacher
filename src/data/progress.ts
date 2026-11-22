@@ -1,6 +1,6 @@
 import { lessonTotals, type LessonState } from '../lesson/reducer'
 import type { Word } from '../lesson/types'
-import { isValidSlot, makeReviewTask, type ReviewSlot } from './review'
+import { addDays, DEFAULT_REVIEW_PLAN_COUNT, localDate, makeReviewTask, reviewPlanDates, type ReviewPlan } from './review'
 import type { AppData, LessonRecord, ProgressMap, Wordbook } from './types'
 
 export const progressKey = (studentId: string, wordbookId: string) => `${studentId}:${wordbookId}`
@@ -57,7 +57,7 @@ export function wordbookProgress(book: Wordbook, statuses: ProgressMap) {
  * - 用课堂 id 当记录 id：同一节课点两次"完成"、或在小结页刷新后再完成，都不会重复记。
  * - 课堂对应的学生或词库已经不存在（比如旧的试用课）就跳过，不报错。
  */
-export function applyLessonResult(data: AppData, lesson: LessonState, review?: ReviewSlot | null): AppData {
+export function applyLessonResult(data: AppData, lesson: LessonState, reviewPlan?: ReviewPlan): AppData {
   if (lesson.stage !== 'done') return data
   if (data.history.some((r) => r.id === lesson.id)) return data
   const student = data.students.find((s) => s.id === lesson.studentId)
@@ -94,9 +94,15 @@ export function applyLessonResult(data: AppData, lesson: LessonState, review?: R
     mastered,
     unmastered,
   }
-  // 老师在结课弹窗里选了日期时间，才给这节课安排一次抗遗忘
-  const reviews = review && isValidSlot(review) && record.studied.length > 0
-    ? [makeReviewTask({ lessonId: lesson.id, studentId: student.id, wordbookId: book.id, wordIds: record.studied, n: 1, slot: review })]
-    : []
+  const firstDueOn = reviewPlan?.dueOn ?? addDays(localDate(record.endedAt), 1)
+  const count = reviewPlan?.count ?? DEFAULT_REVIEW_PLAN_COUNT
+  const reviews = record.studied.length === 0 ? [] : reviewPlanDates(firstDueOn, count).map((dueOn, index) => makeReviewTask({
+    lessonId: record.id,
+    studentId: record.studentId,
+    wordbookId: record.wordbookId,
+    wordIds: record.studied,
+    n: index + 1,
+    slot: { dueOn, dueTime: index === 0 ? (reviewPlan?.dueTime ?? null) : null },
+  }))
   return { ...data, progress: { ...data.progress, [key]: next }, history: [...data.history, record], reviews: [...data.reviews, ...reviews] }
 }

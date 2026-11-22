@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { describeData, parseExport, validateAppData } from '../src/data/schema'
 import type { DataAction } from '../src/data/actions'
+import { isValidReviewPlan } from '../src/data/review'
 import { InvalidDataError, type DataStore } from './data-store.ts'
 import type { VoiceStore } from './voice-store.ts'
 
@@ -16,7 +17,7 @@ export type ApiDeps = {
   maxBodyBytes?: number
 }
 
-const ACTION_TYPES = new Set(['add-student', 'update-student', 'delete-student', 'import-wordbook', 'rename-wordbook', 'delete-wordbook', 'finish-lesson', 'finish-review', 'set-note', 'schedule-review', 'reschedule-review', 'delete-review', 'set-duration'])
+const ACTION_TYPES = new Set(['add-student', 'update-student', 'delete-student', 'import-wordbook', 'rename-wordbook', 'delete-wordbook', 'finish-lesson', 'finish-review', 'set-note', 'rebuild-review-plan', 'schedule-review', 'reschedule-review', 'delete-review', 'set-duration'])
 
 /**
  * 只认 127.0.0.1 和 localhost。别的网页可以用"DNS 重绑定"让自己的域名指向本机，
@@ -111,6 +112,12 @@ export function createApiHandler(deps: ApiDeps) {
           const body = await readJson(req, limit)
           const action = isObject(body) ? body.action : undefined
           if (!isObject(action) || typeof action.type !== 'string' || !ACTION_TYPES.has(action.type)) throw new HttpError(400, '无法识别的操作')
+          if (action.type === 'finish-lesson' && action.reviewPlan !== undefined && !isValidReviewPlan(action.reviewPlan)) {
+            throw new HttpError(400, '请选择有效的首次复习日期、时间和复习次数')
+          }
+          if (action.type === 'rebuild-review-plan' && (typeof action.lessonId !== 'string' || typeof action.studentId !== 'string' || !isValidReviewPlan(action.plan))) {
+            throw new HttpError(400, '请选择课程、有效的复习日期、时间和次数')
+          }
           const result = await deps.data.apply(action as unknown as DataAction).catch((e: unknown) => {
             if (e instanceof InvalidDataError) throw new HttpError(400, e.message)
             // 前端发来的格式有误，reducer 里读不到字段而抛错：同样是调用方的问题

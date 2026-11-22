@@ -29,7 +29,7 @@ export function Summary({ state, onFinish, onContinue }: { state: LessonState; o
         )}
         <div className="summary-actions">
           {remaining > 0 && (
-            <button type="button" className="btn-pill btn-yellow" title={`接着上次选到的位置，还有 ${remaining} 个词可选`} onClick={onContinue}>返回继续学习</button>
+            <button type="button" className="btn-pill btn-yellow" title={`从上次选到的位置继续，到末尾后接回前面未选的词，共 ${remaining} 个词可选`} onClick={onContinue}>返回继续学习</button>
           )}
           <button type="button" className="btn-pill btn-green" onClick={onFinish}>完成</button>
         </div>

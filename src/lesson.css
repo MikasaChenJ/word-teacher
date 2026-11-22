@@ -188,11 +188,43 @@
 
 .row.is-speaking { box-shadow: 0 0 0 .22rem rgba(46, 160, 90, .35); }
 
-.mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; width: 100%; }
-.mode-card { display: grid; gap: .6rem; padding: 2rem 1.4rem; border-radius: 1.6rem; background: #fff; border: .18rem solid transparent; text-align: center; cursor: pointer; }
-.mode-card b { font-size: 1.5rem; font-weight: 800; color: var(--ink-1, #1f2a24); }
-.mode-card span { font-size: 1rem; color: var(--ink-3); }
-.mode-card:hover { border-color: rgba(46, 160, 90, .6); }
+/* 抗遗忘课堂：只有词行滚动，页脚一直留在面板内。 */
+.stage-review .stage-body { --list-w: 78rem; margin-top: 5.8rem; padding-bottom: .5rem; }
+.stage-review .word-list { gap: .53rem; }
+.stage-review .row { min-height: clamp(4.5rem, 10.3vh, 6.2rem); border-radius: .95rem; }
+.stage-review .row-main { min-height: inherit; border-radius: .8rem; padding: .35rem .55rem .35rem 1rem; }
+.stage-review .row-no { width: 1.85rem; text-align: center; }
+.stage-review :is(.row-en, .row-zh) { min-width: 0; overflow-wrap: anywhere; }
+.stage-review .row-en { font-size: clamp(1.65rem, 2.35vw, 2.55rem); }
+.stage-review .row-main.is-chinese-first .row-zh { margin-left: 0; padding-left: 0; text-align: left; color: inherit; font-size: clamp(1.65rem, 2.15vw, 2.35rem); }
+.stage-review .row-main.is-chinese-first .row-en { margin-left: auto; text-align: right; font-size: 1.65rem; }
+.stage-review .back-pill:disabled { opacity: .55; cursor: default; }
+.stage-review .stage-footer { min-height: 0; flex-wrap: wrap; gap: .45rem 1.2rem; padding: .65rem 1.3rem .95rem; }
+.stage-review .stage-footer-info { font-size: 1rem; }
+.review-counts, .review-tools { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.review-counts { gap: .55rem .85rem; }
+.review-counts span { white-space: nowrap; }
+.stage-review .review-counts b { margin: 0; font-size: 1.45em; }
+.stage-review :is(.tool-pill, .btn-pill) { height: 2.85rem; padding-inline: 1rem; font-size: 1.12rem; }
+.stage-review .tool-pill { min-width: 3.55rem; }
+.stage-review .review-language { gap: .5rem; }
+.review-language span { font-size: .85em; font-weight: 600; color: var(--ink-2); }
+.stage-review .review-language[aria-pressed="true"] { background: #f5fdf9; box-shadow: inset 0 0 0 1px var(--green-deep), 0 .2rem 0 rgba(0, 0, 0, .13); }
+
+@media (max-width: 640px) {
+  .review-classroom { padding: 1.9rem .65rem .65rem; }
+  .stage-review .ribbon { width: min(21rem, 55%); }
+  .stage-review .back-pill { left: .85rem; top: 1rem; }
+  .stage-review .stage-body { margin-inline: .25rem; padding-inline: .6rem; }
+  .stage-review .row { padding-right: .3rem; }
+  .stage-review .row-main { padding-left: .5rem; column-gap: .45rem; }
+  .stage-review .row-actions { gap: .35rem; }
+  .stage-review .circle-btn { width: 2.7rem; height: 2.7rem; }
+  .stage-review .row-note-btn { margin-left: .13rem; width: 2.45rem; }
+  .stage-review .stage-footer-info { flex-basis: 100%; justify-content: center; }
+  .stage-review .stage-footer { gap: .38rem .45rem; padding-inline: .65rem; }
+  .stage-review :is(.tool-pill, .btn-pill) { padding-inline: .7rem; }
+}
 
 /* ---- 单词笔记按钮（词行末尾的小图标） ---- */
 .row-note-btn { position: relative; flex: none; width: 2.8rem; height: 2.8rem; margin-left: .5rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); cursor: pointer; opacity: .75; transition: background-color .15s, opacity .15s; }

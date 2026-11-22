@@ -127,11 +127,13 @@ export function lessonTotals(s: Pick<LessonState, 'earlier' | 'queue' | 'posttes
   }
 }
 
-/** 本轮选过的最后一个词之后，还没轮到的词（按顺序，已标「会」的不再出现）。 */
+/** 从本轮最后选中的词之后接着选，到末尾后接回前面尚未标记的词。 */
 export function remainingAfterRound(s: Pick<LessonState, 'pretestWords' | 'pretestMarks'>): Word[] {
   let last = -1
   s.pretestMarks.forEach((m, i) => { if (m === false) last = i })
-  return s.pretestWords.filter((_, i) => i > last && s.pretestMarks[i] !== true)
+  const after = s.pretestWords.slice(last + 1).filter((_, i) => s.pretestMarks[last + 1 + i] === null)
+  const before = s.pretestWords.slice(0, last + 1).filter((_, i) => s.pretestMarks[i] === null)
+  return [...after, ...before]
 }
 
 export const currentGroup = (s: Ctx) => groupSlice(s.queue, s.groupIndex)

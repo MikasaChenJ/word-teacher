@@ -41,15 +41,16 @@ type Props = {
   studentName?: string
   onExit: () => void
   onUndo: () => void
+  inert?: boolean
   children: ReactNode
 }
 
 /** 薄荷绿课堂面板：丝带标题、返回、撤销、计时；正文和底栏由各阶段自己渲染进来。 */
-export function Panel({ lesson, label, detail, studentName, onExit, onUndo, children }: Props) {
+export function Panel({ lesson, label, detail, studentName, onExit, onUndo, inert, children }: Props) {
   const tone = RIBBON[lesson.stage]
   return (
     <div className="shell">
-      <main className={`panel stage-${lesson.stage}`}>
+      <main className={`panel stage-${lesson.stage}`} inert={inert}>
         <button type="button" className="back-pill" onClick={onExit}>
           <ChevronLeft className="ico" strokeWidth={2.4} />
           返回

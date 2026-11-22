@@ -5,7 +5,7 @@ A local web tool for one-on-one vocabulary tutoring. The teacher runs it on thei
 - **Teacher-only**: no accounts, no database. A small local server (bound to `127.0.0.1`) stores data in a file on the computer, caches word pronunciations and serves the page.
 - **Classroom flow**: pre-test → per group of five words (memorize in 24 steps → group review → listen-and-recognize → eliminate game, with a mixed check every three groups) → mixed review of all words → post-test → lesson summary.
 - **Students and word books**: a roster with saved progress; the next lesson picks up where the last one stopped (unmastered words first). Import word books from Excel, CSV or JSON.
-- **Anti-forgetting reviews**: the teacher schedules a review date/time for a lesson; review by "word → meaning" or "meaning → word".
+- **Anti-forgetting reviews**: choose a 5- or 10-review plan at the end of a lesson. The teacher can adjust individual dates and times, and review by "word → meaning" or "meaning → word".
 - **Per-word notes** and **PDF worksheet export** (five templates) for every lesson.
 - **Backup** export/import, plus an automatic daily backup.
 - **Shipping**: Mac (Apple silicon) and Windows 64-bit zips that bundle Node.js — teachers install nothing and double-click a launcher.

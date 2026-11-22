@@ -10,10 +10,12 @@ import { PREVIEWS, previewName } from './preview'
 import { HomeScreen, type HomeTab } from './screens/HomeScreen'
 import { LessonScreen } from './screens/LessonScreen'
 import { NotesProvider } from './notes/NotesContext'
+import { ReviewAgendaScreen } from './screens/ReviewAgendaScreen'
 import { ReviewScreen } from './screens/ReviewScreen'
 import { StudentScreen } from './screens/StudentScreen'
 
-type Route = { name: 'home' } | { name: 'student'; id: string } | { name: 'lesson' } | { name: 'review'; taskId: string }
+type Route = { name: 'home' } | { name: 'student'; id: string } | { name: 'lesson' } | { name: 'agenda' } |
+  { name: 'review'; taskId: string; from: 'agenda' | 'student' }
 
 type PendingStart = { student: Student; units: string[]; duration: LessonDuration }
 
@@ -31,7 +33,7 @@ export default function Root() {
         studentName="预览"
         persist={false}
         onExit={() => {}}
-        onFinish={() => {}}
+        onFinish={async () => true}
       />
     )
   }
@@ -45,6 +47,8 @@ function App() {
   // 刷新页面或误关窗口后，有没上完的课就直接回到课堂
   const [route, setRoute] = useState<Route>(boot ? { name: 'lesson' } : { name: 'home' })
   const [tab, setTab] = useState<HomeTab>('students')
+  const [agendaQuery, setAgendaQuery] = useState('')
+  const [agendaScroll, setAgendaScroll] = useState(0)
   const [pending, setPending] = useState<PendingStart | null>(null)
 
   const studentName = (id: string) => data.students.find((s) => s.id === id)?.name ?? LEGACY_NAME
@@ -105,11 +109,12 @@ function App() {
           setLesson(state)
           setRoute(backTo(state.studentId))
         }}
-        onFinish={async (state, slot) => {
-          // 服务端确认保存成功后，才清掉没上完的课的现场；没保存成功就留在小结页，上面有红色提示，可以再点一次"完成"
-          if (!(await dispatch({ type: 'finish-lesson', lesson: state, review: slot }))) return
+        onFinish={async (state, reviewPlan) => {
+          // 服务端确认保存成功后才清掉课堂现场，失败时可以重试结课。
+          if (!(await dispatch({ type: 'finish-lesson', lesson: state, reviewPlan }))) return false
           discard()
           setRoute(backTo(state.studentId))
+          return true
         }}
       />
       </NotesProvider>
@@ -124,11 +129,31 @@ function App() {
         <>
           {toasts}
           <NotesProvider studentId={task.studentId} wordbookId={task.wordbookId} notes={notesOf(task.studentId, task.wordbookId)} dispatch={dispatch}>
-            <ReviewScreen key={task.id} data={data} task={task} dispatch={dispatch} onExit={() => setRoute(backTo(task.studentId))} />
+            <ReviewScreen key={task.id} data={data} task={task} dispatch={dispatch} onExit={() => setRoute(route.from === 'agenda' ? { name: 'agenda' } : backTo(task.studentId))} />
           </NotesProvider>
         </>
       )
     }
+  }
+
+  if (route.name === 'agenda' || (route.name === 'review' && route.from === 'agenda')) {
+    return (
+      <>
+        {toasts}
+        <ReviewAgendaScreen
+          data={data}
+          dispatch={dispatch}
+          query={agendaQuery}
+          onQuery={setAgendaQuery}
+          scrollTop={agendaScroll}
+          onBack={() => setRoute({ name: 'home' })}
+          onReview={(taskId, scrollTop) => {
+            setAgendaScroll(scrollTop)
+            setRoute({ name: 'review', taskId, from: 'agenda' })
+          }}
+        />
+      </>
+    )
   }
 
   const student = route.name === 'student' ? data.students.find((s) => s.id === route.id) : undefined
@@ -147,7 +172,7 @@ function App() {
           onStart={(options) => student && requestStart({ student, ...options })}
           onResume={resume}
           onDiscard={discard}
-          onReview={(taskId) => setRoute({ name: 'review', taskId })}
+          onReview={(taskId) => setRoute({ name: 'review', taskId, from: 'student' })}
         />
       ) : (
         <HomeScreen
@@ -160,6 +185,11 @@ function App() {
           activeLesson={lesson}
           activeStudentName={activeStudentName}
           onOpenStudent={(id) => setRoute({ name: 'student', id })}
+          onOpenAgenda={() => {
+            setAgendaQuery('')
+            setAgendaScroll(0)
+            setRoute({ name: 'agenda' })
+          }}
           onResume={resume}
           onDiscard={discard}
         />

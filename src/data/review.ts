@@ -1,4 +1,4 @@
-// 抗遗忘：老师安排复习、结果写入。纯函数。
+// 抗遗忘：生成复习计划、调整安排、写入结果。纯函数。
 import type { AppData, ReviewTask } from './types'
 import type { Word } from '../lesson/types'
 
@@ -15,6 +15,51 @@ export function addDays(date: string, days: number): string {
   return localDate(new Date(y!, m! - 1, d! + days).getTime())
 }
 
+export const REVIEW_PLAN_COUNTS = [5, 10] as const
+export type ReviewPlanCount = (typeof REVIEW_PLAN_COUNTS)[number]
+export const DEFAULT_REVIEW_PLAN_COUNT = REVIEW_PLAN_COUNTS[0]
+
+export type ReviewPlan = { count: ReviewPlanCount; dueOn: string; dueTime: string }
+
+const REVIEW_OFFSETS = [0, 1, 2, 4, 6, 9, 13, 20, 29, 44]
+
+export function reviewPlanDates(firstDueOn: string, count: ReviewPlanCount): string[] {
+  return REVIEW_OFFSETS.slice(0, count).map((offset) => addDays(firstDueOn, offset))
+}
+
+export function rebuiltReviewSlots(tasks: ReviewTask[], plan: ReviewPlan): (ReviewSlot & { n: number })[] {
+  if (!isValidReviewPlan(plan)) return []
+  const completed = new Set(tasks.filter((t) => t.doneAt !== null).map((t) => t.n))
+  const first = REVIEW_OFFSETS.slice(0, plan.count).findIndex((_, i) => !completed.has(i + 1))
+  if (first < 0) return []
+  return REVIEW_OFFSETS.slice(0, plan.count).flatMap((offset, i) => completed.has(i + 1) ? [] : [{
+    n: i + 1,
+    dueOn: addDays(plan.dueOn, offset - REVIEW_OFFSETS[first]!),
+    dueTime: i === first ? plan.dueTime : null,
+  }])
+}
+
+export function rebuildReviewPlan(data: AppData, input: { studentId: string; lessonId: string; plan: ReviewPlan }): AppData {
+  const lesson = data.history.find((r) => r.id === input.lessonId && r.studentId === input.studentId)
+  if (!lesson?.studied.length) return data
+  const match = (task: ReviewTask) => task.lessonId === lesson.id && task.studentId === lesson.studentId
+  const tasks = data.reviews.filter(match)
+  const slots = new Map(rebuiltReviewSlots(tasks, input.plan).map(({ n, ...slot }) => [n, slot]))
+  let changed = false
+  const reviews = data.reviews.map((task) => {
+    const slot = match(task) && slots.get(task.n)
+    if (!slot || task.doneAt !== null) return task
+    slots.delete(task.n)
+    if (task.dueOn === slot.dueOn && task.dueTime === slot.dueTime) return task
+    changed = true
+    return { ...task, ...slot }
+  })
+  for (const [n, slot] of slots) {
+    reviews.push(makeReviewTask({ lessonId: lesson.id, studentId: lesson.studentId, wordbookId: lesson.wordbookId, wordIds: lesson.studied, n, slot }))
+  }
+  return changed || slots.size > 0 ? { ...data, reviews } : data
+}
+
 /** 「7月3日」 */
 export function shortDate(date: string): string {
   const [, m, d] = date.split('-').map(Number)
@@ -28,6 +73,18 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const isValidSlot = (slot: ReviewSlot) => DATE_RE.test(slot.dueOn) && (slot.dueTime === null || TIME_RE.test(slot.dueTime))
+
+export function isValidReviewPlan(value: unknown): value is ReviewPlan {
+  if (!value || typeof value !== 'object') return false
+  const { count, dueOn, dueTime } = value as Partial<ReviewPlan>
+  return (count === 5 || count === 10) && typeof dueOn === 'string' && typeof dueTime === 'string' &&
+    isValidSlot({ dueOn, dueTime }) && addDays(dueOn, 0) === dueOn
+}
+
+export function defaultSlot(lessonStartedAt: number, now = Date.now()) {
+  const d = new Date(lessonStartedAt)
+  return { dueOn: addDays(localDate(now), 1), dueTime: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
+}
 
 /** 「7月3日 16:00」 */
 export function slotLabel(slot: ReviewSlot): string {
@@ -80,7 +137,7 @@ export function nextReview(tasks: ReviewTask[]): ReviewTask | undefined {
   return tasks.filter((t) => t.doneAt === null).sort(bySlot)[0]
 }
 
-/** 给已经记录的一节课再安排一次抗遗忘（课程结束时选了不安排，或者做完一次想再安排一次）。 */
+/** 给已经记录的一节课补安排一次抗遗忘。 */
 export function scheduleReviewFor(data: AppData, input: { lessonId: string; slot: ReviewSlot }): AppData {
   const record = data.history.find((r) => r.id === input.lessonId)
   if (!record || record.studied.length === 0 || !isValidSlot(input.slot)) return data
@@ -104,7 +161,7 @@ export function deleteReview(data: AppData, taskId: string): AppData {
 }
 
 /** 任务里的词，按固定的顺序从词库里取；词库里已经没有的词跳过。 */
-export function reviewWords(task: ReviewTask, words: Word[]): Word[] {
+export function reviewWords(task: Pick<ReviewTask, 'wordIds'>, words: Word[]): Word[] {
   const byId = new Map(words.map((w) => [w.id, w]))
   return task.wordIds.flatMap((id) => {
     const w = byId.get(id)

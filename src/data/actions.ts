@@ -1,7 +1,7 @@
 import type { LessonState } from '../lesson/reducer'
 import type { Word } from '../lesson/types'
 import { applyLessonResult } from './progress'
-import { applyReviewResult, deleteReview, rescheduleReview, scheduleReviewFor, type FinishReview, type ReviewSlot } from './review'
+import { applyReviewResult, deleteReview, rebuildReviewPlan, rescheduleReview, scheduleReviewFor, type FinishReview, type ReviewPlan, type ReviewSlot } from './review'
 import { NOTE_MAX, type AppData, type Student, type Wordbook } from './types'
 
 export type DataAction =
@@ -13,8 +13,8 @@ export type DataAction =
   | { type: 'import-wordbook'; mode: 'update'; targetId: string; words: Word[]; now: number }
   | { type: 'rename-wordbook'; id: string; name: string }
   | { type: 'delete-wordbook'; id: string }
-  /** review：课程结束时老师选的抗遗忘日期时间；不写或 null = 这次不安排 */
-  | { type: 'finish-lesson'; lesson: LessonState; review?: ReviewSlot | null }
+  | { type: 'finish-lesson'; lesson: LessonState; reviewPlan?: ReviewPlan }
+  | { type: 'rebuild-review-plan'; studentId: string; lessonId: string; plan: ReviewPlan }
   | ({ type: 'schedule-review'; lessonId: string } & ReviewSlot)
   | ({ type: 'reschedule-review'; taskId: string } & ReviewSlot)
   | { type: 'delete-review'; taskId: string }
@@ -89,7 +89,10 @@ export function dataReducer(data: AppData, action: DataAction): AppData {
       }
 
     case 'finish-lesson':
-      return applyLessonResult(data, action.lesson, action.review)
+      return applyLessonResult(data, action.lesson, action.reviewPlan)
+
+    case 'rebuild-review-plan':
+      return rebuildReviewPlan(data, action)
 
     case 'schedule-review':
       return scheduleReviewFor(data, { lessonId: action.lessonId, slot: { dueOn: action.dueOn, dueTime: action.dueTime } })

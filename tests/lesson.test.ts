@@ -309,6 +309,27 @@ describe('学后检测自动选择 / 继续学习', () => {
     expect(t.known.length).toBe(first.known.length + 1)
   })
 
+  it('后页选词后继续学习：先接着选，到末尾再接回前面未标记的词', () => {
+    const base = start(65)
+    let s = run(base, { type: 'pretest-mark', index: 2, known: true }, { type: 'pretest-page', page: 1 })
+    for (let i = 35; i < 40; i += 1) s = run(s, { type: 'pretest-mark', index: i, known: false })
+    s = run(s, { type: 'next' })
+    expect(s.queue.map((w) => w.id)).toEqual(base.pretestWords.slice(35, 40).map((w) => w.id))
+    while (s.stage !== 'posttest') {
+      if (s.stage === 'training') s = finishTraining(s)
+      if (['eliminate', 'segment-mix', 'all-mix'].includes(s.stage)) s = clearEliminate(s)
+      s = run(s, { type: 'next' })
+    }
+    s = run(s, { type: 'posttest-auto' }, { type: 'next' }, { type: 'continue-lesson' })
+    const expected = [...base.pretestWords.slice(40), ...base.pretestWords.slice(0, 35).filter((_, i) => i !== 2)]
+    expect(s.stage).toBe('pretest')
+    expect(s.pretestPage).toBe(0)
+    expect(s.pretestWords.map((w) => w.id)).toEqual(expected.map((w) => w.id))
+    expect(s.pretestMarks.every((mark) => mark === null)).toBe(true)
+    expect(lessonTotals(s).queue.map((w) => w.id)).toEqual(base.pretestWords.slice(35, 40).map((w) => w.id))
+    expect(lessonTotals(s).known).toEqual([base.pretestWords[2]!.id])
+  })
+
   it('没有剩余的词时不能继续学习；第二轮可以直接结束本课', () => {
     let s = start(3)
     s = run(s, { type: 'pretest-auto' }, { type: 'next' })

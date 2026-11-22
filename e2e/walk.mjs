@@ -13,7 +13,7 @@ import { unzipSync } from 'fflate'
 import { makeSeed } from './seed.mjs'
 import { realDataFingerprint, startTestServer } from './test-server.mjs'
 
-const SP = new URL('./shots', import.meta.url).pathname
+const SP = process.env.WT_E2E_SHOTS ?? new URL('./shots', import.meta.url).pathname
 const COLD = process.env.COLD === '1'
 const demo = JSON.parse(readFileSync(new URL('../src/demo/wordbook.json', import.meta.url), 'utf8'))
 const realBefore = realDataFingerprint()
@@ -275,13 +275,40 @@ await page.screenshot({ path: `${SP}/walk-summary.png` })
 
 // =============== 三、完成：进度只记一次 ===============
 await page.getByRole('button', { name: '完成', exact: true }).click()
+const planDialog = page.getByRole('dialog', { name: '安排抗遗忘复习' })
+await planDialog.waitFor()
+check('选计划时不能操作后面的课堂', await page.locator('main.stage-done').evaluate((panel) => {
+  const focused = document.activeElement
+  panel.querySelector('button').focus()
+  return panel.inert && document.activeElement === focused
+}))
+await page.keyboard.press('Escape')
+await planDialog.waitFor({ state: 'hidden' })
+check('退出计划弹窗后回到小结，不保存课或复习任务', (await title()) === '本课小结' && await data().then((d) => d.history.length === 0 && d.reviews.length === 0))
+await page.getByRole('button', { name: '完成', exact: true }).click()
+const planDates = planDialog.locator('time')
+const firstDateInput = planDialog.getByLabel('日期', { exact: true })
+const firstTimeInput = planDialog.getByLabel('时间', { exact: true })
+const generatePlan = planDialog.getByRole('button', { name: '生成抗遗忘并完成' })
+const localDayFromNow = (offset) => page.evaluate((offset) => {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}, offset)
+check('点完成默认给第一次复习填好明天和一个可修改的时间', await firstDateInput.inputValue() === await localDayFromNow(1) && /^\d\d:\d\d$/.test(await firstTimeInput.inputValue()))
+check('默认选 5 次并预览 5 个日期', (await planDialog.getByRole('button', { name: '5 次', pressed: true }).count()) === 1 && (await planDates.count()) === 5)
+await firstDateInput.fill('')
+check('日期没填不能生成复习计划', await generatePlan.isDisabled())
+await firstDateInput.fill(await localDayFromNow(3))
+await firstTimeInput.fill('')
+check('首次时间没填不能生成复习计划', await generatePlan.isDisabled())
+await firstTimeInput.fill('16:30')
+await planDialog.getByRole('button', { name: '10 次' }).click()
+const plannedDates = await planDates.evaluateAll((dates) => dates.map((date) => date.dateTime.split('T')[0]))
+check('10 次以新选的日期起算，时间只显示在第一次', plannedDates.length === 10 && plannedDates[0] === await localDayFromNow(3) && plannedDates[1] === await localDayFromNow(4) && plannedDates[9] === await localDayFromNow(47) && (await planDates.first().innerText()).includes('16:30'))
 await page.screenshot({ path: `${SP}/walk-review-plan-dialog.png` })
-const slotDlg = page.getByRole('dialog', { name: '安排抗遗忘？' })
-check('点完成先弹出"安排抗遗忘？"：有日期、时间，没有 5 次 / 10 次', (await slotDlg.locator('input[type=date]').count()) === 1 && (await slotDlg.locator('input[type=time]').count()) === 1 && (await slotDlg.getByText('10 次').count()) === 0)
-const tomorrow = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` })
-check('默认日期是明天', (await slotDlg.locator('input[type=date]').inputValue()) === tomorrow)
-await slotDlg.locator('input[type=time]').fill('16:30')
-await slotDlg.getByRole('button', { name: '安排并完成' }).click()
+await generatePlan.click()
 await page.locator('.ribbon h1', { hasText: '测试学生' }).waitFor() // 要等服务端确认保存成功才会跳转
 check('完成后回到学生页', (await title()) === '测试学生')
 let d = await dataSettled()
@@ -298,49 +325,50 @@ check('刷新后数据还在，记录没有重复', (await dataSettled()).histor
 await page.screenshot({ path: `${SP}/walk-student-after.png` })
 
 // =============== 三·补、抗遗忘 ===============
-check('结课时选了日期时间：只安排 1 次，是明天 16:30，复习这节课学过的 7 个词', d.reviews.length === 1 && d.reviews[0].dueOn === tomorrow && d.reviews[0].dueTime === '16:30' && d.reviews[0].wordIds.length === 7 && d.reviews[0].doneAt === null, JSON.stringify(d.reviews.map((t) => [t.dueOn, t.dueTime])))
-check('课程表：一行一节课，1 个胶囊，还没到安排的日子', (await page.locator('.rv-row').count()) === 1 && (await page.locator('.rv-chip.is-upcoming').count()) === 1)
-check('学生页有「下一次复习」卡片，写着安排的时间', (await page.locator('.rv-next').count()) === 1 && (await page.locator('.rv-next').innerText()).includes('16:30'))
+check('结课生成 10 次，日期和预览一致，每次复习本课 7 个词', d.reviews.length === 10 && d.reviews.every((task, i) =>
+  task.n === i + 1 && task.dueOn === plannedDates[i] && task.dueTime === (i === 0 ? '16:30' : null) && task.doneAt === null &&
+  JSON.stringify(task.wordIds) === JSON.stringify(d.history[0].studied)), JSON.stringify(d.reviews.map((t) => t.dueOn)))
+check('课程表：一行一节课，10 次待开始的复习', (await page.locator('.rv-row').count()) === 1 && (await page.locator('.rv-chip.is-upcoming').count()) === 10)
+check('学生页有「下一次复习」卡片，显示第 1 次和指定时间', (await page.locator('.rv-next').count()) === 1 && /第 1 次.*16:30/s.test(await page.locator('.rv-next').innerText()))
 check('学生设置里没有 5 次 / 10 次的选项', (await page.getByText('抗遗忘的次数').count()) === 0)
 // 想再复习一次：老师自己再安排一次（后天）
 await page.getByRole('button', { name: '+ 再安排一次' }).click()
 await page.getByRole('dialog').getByRole('button', { name: '后天' }).click()
 await page.getByRole('dialog').getByRole('button', { name: '安排', exact: true }).click()
 d = await dataSettled()
-check('再安排一次：这节课有 2 次，第 2 次是后天', d.reviews.length === 2 && d.reviews[1].n === 2 && d.reviews[1].dueOn > tomorrow, JSON.stringify(d.reviews.map((t) => t.dueOn)))
+check('再安排一次：这节课有 11 次，第 11 次是后天', d.reviews.length === 11 && d.reviews[10].n === 11 && d.reviews[10].dueOn === await localDayFromNow(2), JSON.stringify(d.reviews.map((t) => t.dueOn)))
 // 改时间
-await page.locator('.rv-chip').nth(1).click()
+await page.getByRole('button', { name: /^第 11 次，/ }).click()
 await page.getByRole('button', { name: '改时间' }).click()
 await page.getByRole('dialog').locator('input[type=time]').fill('09:15')
 await page.getByRole('dialog').getByRole('button', { name: '保存' }).click()
 d = await dataSettled()
-check('改时间：第 2 次变成 09:15', d.reviews[1].dueTime === '09:15')
+check('改时间：第 11 次变成 09:15', d.reviews[10].dueTime === '09:15')
 // 取消安排（详情还开着）
 await page.getByRole('button', { name: '取消安排' }).click()
 await page.getByRole('dialog').getByRole('button', { name: '取消安排' }).click()
 d = await dataSettled()
-check('取消安排：只剩第 1 次', d.reviews.length === 1 && d.reviews[0].n === 1)
+check('取消第 11 次安排，仍有计划生成的 10 次', d.reviews.length === 10 && d.reviews[9].n === 10)
 await page.locator('.rv-chip').nth(0).click()
 check('点胶囊展开详情，里面有"开始复习"：没到安排的日子也能做', (await page.locator('.rv-detail').getByRole('button', { name: '开始复习' }).count()) === 1)
 await page.locator('.rv-detail').getByRole('button', { name: '开始复习' }).click() // 不用等日子
-check('复习页：先让老师选看单词还是看中文', (await page.locator('.mode-card').count()) === 2)
-await page.locator('.mode-card', { hasText: '看中文，说单词' }).click()
-await page.waitForSelector('.row')
-const rv = await page.evaluate(() => ({ rows: document.querySelectorAll('.row').length, en: [...document.querySelectorAll('.row-en')].map((e) => e.textContent), zh: document.querySelectorAll('.row-zh').length }))
-check('看中文模式：7 个词，只显示中文，英文被遮住', rv.rows === 7 && rv.zh === 7 && rv.en.every((t) => t === '···'), JSON.stringify(rv))
+check('复习页直接显示英文提示', (await page.locator('.row-en').count()) === 7 && (await page.locator('.row-zh').count()) === 0)
+await page.getByRole('button', { name: '中／英' }).click()
+const rv = await page.evaluate(() => ({ rows: document.querySelectorAll('.row').length, en: document.querySelectorAll('.row-en').length, zh: document.querySelectorAll('.row-zh').length }))
+check('看中文模式：7 个词，只显示中文，英文被遮住', rv.rows === 7 && rv.zh === 7 && rv.en === 0, JSON.stringify(rv))
 await page.locator('.row-main').nth(0).click()
 const rv2 = await page.evaluate(() => document.querySelector('.row.is-selected .row-en')?.textContent)
-check('点一下显示英文，同时发音', rv2 !== '···' && (await lastSound()) !== null, String(rv2))
-check('没标完时"完成复习"点不了', await page.getByRole('button', { name: '完成复习' }).isDisabled())
+check('点一下显示英文，同时发音', Boolean(rv2) && (await lastSound()) !== null, String(rv2))
+check('没标完时「完成本次复习」点不了', await page.getByRole('button', { name: '完成本次复习' }).isDisabled())
 await page.getByRole('button', { name: '自动选择' }).click()
 check('自动选择：没标的全记为会', (await page.locator('.circle-btn.ok.is-on').count()) === 7)
-await page.getByRole('button', { name: '完成复习' }).click()
+await page.getByRole('button', { name: '完成本次复习' }).click()
 await page.locator('.ribbon h1', { hasText: '测试学生' }).waitFor()
 d = await dataSettled()
 check('复习完成：第 1 次记为已做，全会，进度没变', d.reviews[0].doneAt !== null && d.reviews[0].mode === 'meaning-to-word' && d.reviews[0].forgot.length === 0)
 check('学生页：这次显示已完成', (await page.locator('.rv-chip.is-done').count()) === 1)
 check('已有安排的课，记录里没有"安排抗遗忘"按钮', (await page.getByRole('button', { name: '安排抗遗忘' }).count()) === 0)
-// 模拟"当时选了不安排"：清掉任务，再用记录上的按钮补安排
+// 模拟旧课没有复习任务，再用记录上的按钮补安排
 await page.evaluate(async () => {
   const cur = (await (await fetch('/api/data')).json()).data
   cur.reviews = []

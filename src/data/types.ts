@@ -21,8 +21,8 @@ export type Student = {
 export type ReviewMode = 'word-to-meaning' | 'meaning-to-word'
 
 /**
- * 抗遗忘复习任务：老师在课程结束时（或之后）给一节课安排一次，复习这节课学过的全部词（安排时固定）。
- * 想复习几次、什么时候复习，都由老师决定；日期时间只是安排，随时可以提前或推后做。
+ * 一节课的一次抗遗忘复习，词条在安排时固定为本节课学过的全部词。
+ * 结课时按计划批量生成，老师也可以补排或调整；复习可以提前或推后做。
  */
 export type ReviewTask = {
   /** `${lessonId}:r${n}` */

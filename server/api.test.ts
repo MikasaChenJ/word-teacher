@@ -148,6 +148,9 @@ describe('数据', () => {
       { type: 'import-wordbook', mode: 'new', id: 'B', name: '坏词库', words: 'not-an-array', now: 1 },
       { type: 'import-wordbook', mode: 'new', id: 'B', name: '坏词库', words: [{ id: 'x' }], now: 1 },
       { type: 'add-student', id: 'Z', note: '', wordbookId: null, now: 1 }, // 没有 name：reducer 里会抛 TypeError
+      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 5, dueOn: '2026-02-30', dueTime: '16:30' } },
+      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 5, dueOn: '2026-03-01', dueTime: '' } },
+      { type: 'finish-lesson', lesson: {}, reviewPlan: { count: 7, dueOn: '2026-03-01', dueTime: '16:30' } },
     ]
     for (const action of bad) {
       const r = await call('POST', '/api/data/action', { headers: WRITE, body: { action } })

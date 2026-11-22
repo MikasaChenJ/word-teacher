@@ -8,6 +8,7 @@ type Props = {
   word: Word
   number: number
   visibility?: CardVisibility
+  chineseFirst?: boolean
   selected?: boolean
   /** 单词识记里下一个该点的词 */
   target?: boolean
@@ -28,13 +29,14 @@ type Props = {
 
 /** 一行一个单词的白色胶囊。静止时只有英文；点开后显示音标和中文。 */
 export function WordRow({
-  word, number, visibility = 'english', selected, target, speaking, mark, okLabel, badLabel, onMark, note, noteable, action, onClick,
+  word, number, visibility = 'english', chineseFirst, selected, target, speaking, mark, okLabel, badLabel, onMark, note, noteable, action, onClick,
 }: Props) {
   const notes = useNotes()
   const hasNote = Boolean(notes?.notes[word.id])
   const showEnglish = visibility === 'english' || visibility === 'english-meaning'
   const showPhonetic = visibility === 'english-meaning' && Boolean(word.phonetic)
   const showMeaning = visibility === 'english-meaning' || visibility === 'chinese-only'
+  const meaning = showMeaning && <span className="row-zh">{word.pos && <small>{word.pos}</small>}{word.meaning}</span>
 
   const className = [
     'row',
@@ -46,24 +48,20 @@ export function WordRow({
 
   return (
     <div className={className} data-row={number}>
-      <button type="button" className="row-main" onClick={onClick} disabled={!onClick}>
+      <button type="button" className={`row-main${chineseFirst ? ' is-chinese-first' : ''}`} onClick={onClick} disabled={!onClick}>
         <span className="row-no num">{number}</span>
-        <span className="row-en">{showEnglish ? word.word : '···'}</span>
+        {chineseFirst && meaning}
+        {(!chineseFirst || showEnglish) && <span className="row-en">{showEnglish ? word.word : '···'}</span>}
         {showPhonetic && <span className="row-ph">{word.phonetic}</span>}
-        {showMeaning && (
-          <span className="row-zh">
-            {word.pos && <small>{word.pos}</small>}
-            {word.meaning}
-          </span>
-        )}
+        {!chineseFirst && meaning}
         {note && <span className="row-note">{note}</span>}
       </button>
       {onMark && (
         <div className="row-actions">
-          <button type="button" className={`circle-btn ok ${mark === true ? 'is-on' : ''}`} aria-label={okLabel} title={okLabel} onClick={() => onMark(true)}>
+          <button type="button" className={`circle-btn ok ${mark === true ? 'is-on' : ''}`} aria-label={okLabel} aria-pressed={mark === true} title={okLabel} onClick={() => onMark(true)}>
             <Check className="ico" strokeWidth={3.2} />
           </button>
-          <button type="button" className={`circle-btn bad ${mark === false ? 'is-on' : ''}`} aria-label={badLabel} title={badLabel} onClick={() => onMark(false)}>
+          <button type="button" className={`circle-btn bad ${mark === false ? 'is-on' : ''}`} aria-label={badLabel} aria-pressed={mark === false} title={badLabel} onClick={() => onMark(false)}>
             <X className="ico" strokeWidth={3.2} />
           </button>
         </div>

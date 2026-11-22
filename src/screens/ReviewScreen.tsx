@@ -13,24 +13,20 @@ import { isBlankClick } from '../lib/blank-click'
 type Props = {
   data: AppData
   task: ReviewTask
-  dispatch: (action: DataAction) => Promise<boolean> | boolean | void
+  dispatch: (action: DataAction) => Promise<boolean>
   onExit: () => void
 }
 
-const MODES: { mode: ReviewMode; title: string; hint: string }[] = [
-  { mode: 'word-to-meaning', title: '看单词，说中文', hint: '只显示英文，点一下显示中文并发音' },
-  { mode: 'meaning-to-word', title: '看中文，说单词', hint: '只显示中文，点一下显示英文并发音' },
-]
-
-/** 抗遗忘复习：把这节课学过的词再过一遍，老师给每个词标「会 / 不会」。 */
 export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
   const book = data.wordbooks.find((b) => b.id === task.wordbookId)
-  const words = useMemo(() => (book ? reviewWords(task, book.words) : []), [book, task])
-  const [mode, setMode] = useState<ReviewMode | null>(null)
+  const { wordIds } = task
+  const words = useMemo(() => (book ? reviewWords({ wordIds }, book.words) : []), [book, wordIds])
+  const [mode, setMode] = useState<ReviewMode>('word-to-meaning')
   const [seed, setSeed] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
   const [marks, setMarks] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
+  const chineseFirst = mode === 'meaning-to-word'
 
   useEffect(() => {
     preloadVoices(words.map((w) => w.word))
@@ -45,13 +41,14 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
     return () => window.removeEventListener('click', onClick)
   }, [])
 
-  const order = useMemo(() => displayOrder(words.length, seed).flatMap((i) => (words[i] ? [words[i]] : [])), [words, seed])
-  const ok = Object.values(marks).filter((m) => m).length
-  const bad = Object.values(marks).filter((m) => !m).length
-  const allMarked = words.length > 0 && words.every((w) => marks[w.id] !== undefined)
+  const order = useMemo(() => displayOrder(words.length, seed), [words.length, seed])
+  const ok = words.filter((w) => marks[w.id] === true).length
+  const bad = words.filter((w) => marks[w.id] === false).length
+  const remaining = words.length - ok - bad
+  const allMarked = words.length > 0 && remaining === 0
 
   async function finish() {
-    if (!mode || saving) return
+    if (!allMarked || saving || task.doneAt !== null) return
     setSaving(true)
     const saved = await dispatch({
       type: 'finish-review',
@@ -60,14 +57,19 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
       forgotIds: words.filter((w) => marks[w.id] === false).map((w) => w.id),
       now: Date.now(),
     })
-    setSaving(false)
-    if (saved !== false) onExit()
+    if (saved) onExit()
+    else setSaving(false)
+  }
+
+  function hideAnswer() {
+    stopVoice()
+    setOpenId(null)
   }
 
   return (
-    <div className="shell">
-      <main className="panel stage-posttest">
-        <button type="button" className="back-pill" onClick={onExit}>
+    <div className="shell review-classroom">
+      <main className="panel stage-review">
+        <button type="button" className="back-pill" onClick={onExit} disabled={saving}>
           <ChevronLeft className="ico" strokeWidth={2.4} />
           返回
         </button>
@@ -78,40 +80,31 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
           <section className="stage-body is-center">
             <div className="summary"><p className="card-text">这次复习的词在词库里找不到了（词库可能被删除或重新导入过）。</p></div>
           </section>
-        ) : !mode ? (
-          <section className="stage-body is-center">
-            <div className="summary">
-              <div className="mode-pick">
-                {MODES.map((m) => (
-                  <button key={m.mode} type="button" className="mode-card" onClick={() => setMode(m.mode)}>
-                    <b>{m.title}</b>
-                    <span>{m.hint}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
         ) : (
           <>
-            <section className="stage-body">
-              <div className="word-list">
-                {order.map((word) => {
+            <section className="stage-body" aria-label="复习单词">
+              <div className="word-list is-top" inert={saving}>
+                {order.map((index) => {
+                  const word = words[index]!
                   const open = openId === word.id
-                  const index = words.indexOf(word)
                   return (
                     <WordRow
                       key={word.id}
                       word={word}
                       number={index + 1}
-                      visibility={open ? 'english-meaning' : mode === 'word-to-meaning' ? 'english' : 'chinese-only'}
+                      chineseFirst={chineseFirst}
+                      visibility={open ? 'english-meaning' : chineseFirst ? 'chinese-only' : 'english'}
                       selected={open}
                       mark={marks[word.id] ?? null}
                       noteable
                       okLabel="会"
                       badLabel="不会"
                       onClick={() => {
-                        playVoice(word.word)
-                        setOpenId(open ? null : word.id)
+                        if (open) hideAnswer()
+                        else {
+                          playVoice(word.word)
+                          setOpenId(word.id)
+                        }
                       }}
                       onMark={(known) => {
                         playMarkTone(known)
@@ -123,16 +116,22 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
               </div>
             </section>
             <StageFooter
-              info={<span className="num">会<b className="t-green">{ok}</b>不会<b className="t-red">{bad}</b></span>}
+              info={<span className="review-counts num"><span>会 <b className="t-green">{ok}</b></span><span>不会 <b className="t-red">{bad}</b></span><span>未标 <b>{remaining}</b></span></span>}
               secondary={
-                <>
-                  <ToolPill icon={Shuffle} label="乱序" onClick={() => setSeed((s) => s + 1)} />
-                  <button type="button" className="btn-pill btn-yellow" title="没标的全部记为会" onClick={() => setMarks((m) => Object.fromEntries(words.map((w) => [w.id, m[w.id] ?? true])))}>
+                <div className="review-tools">
+                  <ToolPill icon={Shuffle} label="乱序" disabled={saving} onClick={() => { hideAnswer(); setSeed((s) => s + 1) }} />
+                  <button type="button" className="btn-pill btn-white" title="没标的全部记为会" disabled={saving || allMarked} onClick={() => setMarks((m) => Object.fromEntries(words.map((w) => [w.id, m[w.id] ?? true])))}>
                     自动选择
                   </button>
-                </>
+                  <button type="button" className="btn-pill btn-white review-language" aria-label="中／英" aria-pressed={chineseFirst} title="切换中英文提示" disabled={saving} onClick={() => {
+                    hideAnswer()
+                    setMode(chineseFirst ? 'word-to-meaning' : 'meaning-to-word')
+                  }}>
+                    中／英 <span>{chineseFirst ? '看中文说英文' : '看英文说中文'}</span>
+                  </button>
+                </div>
               }
-              primary={{ label: '完成复习', disabled: !allMarked || saving, onClick: () => void finish() }}
+              primary={{ label: saving ? '保存中…' : '完成本次复习', disabled: !allMarked || saving || task.doneAt !== null, onClick: () => void finish() }}
             />
           </>
         )}

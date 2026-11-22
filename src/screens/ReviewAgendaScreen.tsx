@@ -1,0 +1,156 @@
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CalendarClock, Search } from 'lucide-react'
+import { AppShell } from '../components/AppShell'
+import type { DataAction } from '../data/actions'
+import { formatDateTime } from '../data/format'
+import { addDays, reviewState, shortDate, type ReviewSlot } from '../data/review'
+import type { AppData, ReviewTask } from '../data/types'
+import { useToday } from '../data/useToday'
+import { ReviewSlotDialog } from '../dialogs/ReviewSlotDialog'
+
+type Entry = { task: ReviewTask; lessonLabel: string }
+type StudentRow = { name: string; entries: Entry[] }
+type Day = { rows: Map<string, StudentRow>; total: number; pending: number }
+type DayActions = { onReview: (id: string) => void; onEdit: (entry: Entry) => void }
+
+function collectDays(data: AppData, today: string, query: string) {
+  const students = new Map(data.students.map((s) => [s.id, s.name]))
+  const lessons = new Map(data.history.map((lesson) => [lesson.id, lesson.startedAt]))
+  const search = query.trim().toLocaleLowerCase()
+  const days = new Map<string, Day>([[today, { rows: new Map(), total: 0, pending: 0 }]])
+  for (const task of data.reviews) {
+    const name = students.get(task.studentId) ?? '学生资料缺失'
+    if (search && !name.toLocaleLowerCase().includes(search)) continue
+    const key = reviewState(task, today) === 'overdue' ? 'overdue' : task.dueOn
+    const day = days.get(key) ?? { rows: new Map<string, StudentRow>(), total: 0, pending: 0 }
+    const row = day.rows.get(task.studentId) ?? { name, entries: [] }
+    const startedAt = lessons.get(task.lessonId)
+    row.entries.push({ task, lessonLabel: startedAt === undefined ? '原课记录缺失' : `${formatDateTime(startedAt)} 的课` })
+    day.rows.set(task.studentId, row)
+    day.total++
+    if (task.doneAt === null) day.pending++
+    days.set(key, day)
+  }
+  for (const day of days.values()) {
+    for (const { entries } of day.rows.values()) {
+      entries.sort((a, b) => a.task.dueOn.localeCompare(b.task.dueOn) ||
+        (a.task.dueTime ?? '24:00').localeCompare(b.task.dueTime ?? '24:00') || a.task.n - b.task.n || a.task.id.localeCompare(b.task.id))
+    }
+  }
+  return days
+}
+
+function AgendaDay({ label, day, overdue = false, onReview, onEdit }: DayActions & { label: string; day: Day; overdue?: boolean }) {
+  const titleId = useId()
+  return (
+    <section className={`agenda-day${overdue ? ' is-overdue' : ''}`} aria-labelledby={titleId}>
+      <header className="agenda-day-head">
+        <h2 id={titleId}>{label}</h2>
+        <p className="agenda-totals num"><b>共 {day.total} 次</b><span>待复习 {day.pending}</span><span>已完成 {day.total - day.pending}</span></p>
+      </header>
+      {day.total === 0 ? <p className="agenda-empty">今天没有复习安排</p> : (
+        <ul>
+          {[...day.rows].map(([id, { name, entries }]) => (
+            <li key={id} className="agenda-student">
+              <div><h3>{name}</h3><small className="num">{entries.length} 次复习</small></div>
+              <ul className="agenda-cards">
+                {entries.map((entry) => {
+                  const { task, lessonLabel } = entry
+                  const done = task.doneAt !== null
+                  const time = `${overdue ? `${shortDate(task.dueOn)} ` : ''}${task.dueTime ?? '未定时间'}`
+                  const ordinal = `第 ${task.n} 次复习`
+                  const label = `${name} ${time} ${lessonLabel} ${ordinal}`
+                  const content = <><span className="agenda-slot num">{time}</span><span className="agenda-origin">{lessonLabel} <span className="agenda-ordinal">· {ordinal}</span></span></>
+                  return (
+                    <li key={task.id} className={`agenda-card${done ? ' is-done' : ''}`}>
+                      {done ? <div className="agenda-card-main">{content}<span className="agenda-done">已完成</span></div> : (
+                        <>
+                          <button type="button" className="agenda-card-main" aria-label={`开始复习：${label}`} onClick={() => onReview(task.id)}>{content}</button>
+                          <button type="button" className="agenda-edit" aria-label={`改时间：${label}`} onClick={() => onEdit(entry)}><CalendarClock className="ico" />改时间</button>
+                        </>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type Props = {
+  data: AppData
+  dispatch: (action: DataAction) => Promise<boolean>
+  query: string
+  onQuery: (query: string) => void
+  scrollTop: number
+  onReview: (id: string, scrollTop: number) => void
+  onBack: () => void
+}
+
+export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, onReview, onBack }: Props) {
+  const today = useToday()
+  const tomorrow = addDays(today, 1)
+  const days = useMemo(() => collectDays(data, today, query), [data, today, query])
+  const dates = [...days.keys()].filter((key) => key !== 'overdue').sort()
+  const future = dates.filter((date) => date >= today)
+  const past = dates.filter((date) => date < today).reverse()
+  const overdue = days.get('overdue')
+  const noResults = query.trim() && ![...days.values()].some((day) => day.total)
+  const body = useRef<HTMLElement>(null)
+  const [editing, setEditing] = useState<Entry | null>(null)
+  const [saving, setSaving] = useState(false)
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = scrollTop
+  }, [scrollTop])
+
+  async function reschedule(slot: ReviewSlot) {
+    if (!editing || saving) return
+    setSaving(true)
+    const saved = await dispatch({ type: 'reschedule-review', taskId: editing.task.id, ...slot })
+    setSaving(false)
+    if (saved) setEditing(null)
+  }
+
+  const actions: DayActions = { onReview: (id) => onReview(id, body.current?.scrollTop ?? 0), onEdit: setEditing }
+  function renderDay(date: string) {
+    const prefix = date === today ? '今天 ' : date === tomorrow ? '明天 ' : ''
+    const dateLabel = date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : `${date.slice(0, 4)}年${shortDate(date)}`
+    return <AgendaDay key={date} label={prefix + dateLabel} day={days.get(date)!} {...actions} />
+  }
+
+  return (
+    <AppShell title="抗遗忘日程" onBack={onBack} bodyRef={body}>
+      <div className="review-agenda">
+        <label className="agenda-search">
+          <Search className="ico" aria-hidden="true" />
+          <input className="input" type="search" aria-label="搜索学生" placeholder="搜索学生姓名" value={query} onChange={(event) => onQuery(event.target.value)} />
+        </label>
+        {noResults ? <p className="agenda-empty">没有找到该学生的复习安排</p> : (
+          <>
+            {overdue && <AgendaDay label="逾期待复习" day={overdue} overdue {...actions} />}
+            {future.map(renderDay)}
+            {past.length > 0 && (
+              <details className="agenda-past">
+                <summary>查看往日已完成的复习</summary>
+                {past.map(renderDay)}
+              </details>
+            )}
+          </>
+        )}
+      </div>
+      {editing && <ReviewSlotDialog
+        title="修改复习时间"
+        message={`${editing.lessonLabel} · 第 ${editing.task.n} 次复习`}
+        initial={editing.task}
+        confirmLabel="保存"
+        saving={saving}
+        onCancel={() => setEditing(null)}
+        onConfirm={(slot) => void reschedule(slot)}
+      />}
+    </AppShell>
+  )
+}

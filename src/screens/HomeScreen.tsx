@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Archive, ChevronRight, Pencil, Trash2, Volume2 } from 'lucide-react'
+import { Archive, CalendarDays, ChevronRight, Pencil, Trash2, Volume2 } from 'lucide-react'
 import { ActiveLessonBanner } from '../components/ActiveLessonBanner'
 import { AppShell } from '../components/AppShell'
+import { Dialog } from '../components/Dialog'
 import { StageFooter } from '../components/StageFooter'
 import type { DataAction } from '../data/actions'
 import type { DataInfo } from '../data/api-client'
-import { formatBytes, formatDate, newId } from '../data/format'
+import { formatBytes, formatDate, formatDateTime, newId } from '../data/format'
 import { dueReviews } from '../data/review'
 import { useToday } from '../data/useToday'
 import { statusesOf, wordbookProgress, wordbookUnits } from '../data/progress'
@@ -14,6 +15,7 @@ import demo from '../demo/wordbook.json'
 import { BackupDialog } from '../dialogs/BackupDialog'
 import { ImportDialog, type ImportInput } from '../dialogs/ImportDialog'
 import { NewStudentDialog } from '../dialogs/NewStudentDialog'
+import { ReviewPlanDialog } from '../dialogs/ReviewPlanDialog'
 import { ConfirmDialog, PromptDialog } from '../dialogs/TextDialogs'
 import type { LessonState } from '../lesson/reducer'
 import type { Word } from '../lesson/types'
@@ -24,13 +26,14 @@ export type HomeTab = 'students' | 'wordbooks'
 type Props = {
   data: AppData
   info: DataInfo | null
-  dispatch: (action: DataAction) => void
+  dispatch: (action: DataAction) => Promise<boolean>
   onReplaceAll: (data: AppData) => Promise<void>
   tab: HomeTab
   onTab: (tab: HomeTab) => void
   activeLesson: LessonState | null
   activeStudentName: string
   onOpenStudent: (id: string) => void
+  onOpenAgenda: () => void
   onResume: () => void
   onDiscard: () => void
 }
@@ -41,10 +44,12 @@ type Dialog =
   | { kind: 'backup' }
   | { kind: 'rename-book'; id: string; name: string }
   | { kind: 'delete-book'; id: string }
+  | { kind: 'review-lessons'; studentId: string; updatedLessonId?: string }
+  | { kind: 'rebuild-review'; studentId: string; lessonId: string }
 
 const DEMO_ID = demo.id
 
-export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, activeLesson, activeStudentName, onOpenStudent, onResume, onDiscard }: Props) {
+export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, activeLesson, activeStudentName, onOpenStudent, onOpenAgenda, onResume, onDiscard }: Props) {
   const today = useToday()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [cache, setCache] = useState<VoiceCacheStats | null>(null)
@@ -84,6 +89,11 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
     )
 
   const deleting = dialog?.kind === 'delete-book' ? bookOf(dialog.id) : undefined
+  const reviewStudent = dialog?.kind === 'review-lessons' || dialog?.kind === 'rebuild-review'
+    ? data.students.find((s) => s.id === dialog.studentId) : undefined
+  const reviewLessons = reviewStudent ? data.history.filter((r) => r.studentId === reviewStudent.id && r.studied.length > 0).sort((a, b) => b.startedAt - a.startedAt) : []
+  const reviewLesson = dialog?.kind === 'rebuild-review' ? reviewLessons.find((r) => r.id === dialog.lessonId) : undefined
+  const reviewTasks = data.reviews.filter((task) => task.studentId === reviewStudent?.id)
 
   return (
     <AppShell
@@ -103,13 +113,18 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
       }
       footer={footer}
     >
-      <div className="segmented tabs" role="tablist">
-        {([['students', '学生'], ['wordbooks', '词库']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => onTab(id)}>
-            {label}
-            <span className="num">{id === 'students' ? data.students.length : data.wordbooks.length}</span>
-          </button>
-        ))}
+      <div className="home-nav">
+        <div className="segmented tabs" role="tablist">
+          {([['students', '学生'], ['wordbooks', '词库']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => onTab(id)}>
+              {label}
+              <span className="num">{id === 'students' ? data.students.length : data.wordbooks.length}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" className="chip-btn home-agenda-btn" onClick={onOpenAgenda}>
+          <CalendarDays className="ico" aria-hidden="true" />抗遗忘日程
+        </button>
       </div>
 
       {activeLesson && <ActiveLessonBanner lesson={activeLesson} studentName={activeStudentName} onResume={onResume} onDiscard={onDiscard} />}
@@ -128,24 +143,29 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
             const unfinished = activeLesson?.studentId === student.id
             const dueCount = dueReviews(data, student.id, today).length
             return (
-              <button type="button" key={student.id} className="s-row" onClick={() => onOpenStudent(student.id)}>
-                <span className="s-main">
-                  <b className="s-name">{student.name}</b>
-                  <span className="s-sub">
-                    {book ? book.name : '还没有选词库'}
-                    {student.note && ` · ${student.note}`}
+              <div className="home-student-row" key={student.id}>
+                <button type="button" className="s-row" onClick={() => onOpenStudent(student.id)}>
+                  <span className="s-main">
+                    <b className="s-name">{student.name}</b>
+                    <span className="s-sub">
+                      {book ? book.name : '还没有选词库'}
+                      {student.note && ` · ${student.note}`}
+                    </span>
                   </span>
-                </span>
-                {dueCount > 0 && <span className="tag">待复习 {dueCount}</span>}
-                {unfinished && <span className="tag">有没上完的课</span>}
-                {progress && (
-                  <span className="s-progress num">
-                    <span className="s-bar"><span style={{ width: `${progress.total ? (progress.passed / progress.total) * 100 : 0}%` }} /></span>
-                    已过 <b>{progress.passed}</b> / {progress.total}
-                  </span>
-                )}
-                <ChevronRight className="ico s-go" strokeWidth={2.4} />
-              </button>
+                  {dueCount > 0 && <span className="tag">待复习 {dueCount}</span>}
+                  {unfinished && <span className="tag">有没上完的课</span>}
+                  {progress && (
+                    <span className="s-progress num">
+                      <span className="s-bar"><span style={{ width: `${progress.total ? (progress.passed / progress.total) * 100 : 0}%` }} /></span>
+                      已过 <b>{progress.passed}</b> / {progress.total}
+                    </span>
+                  )}
+                  <ChevronRight className="ico s-go" strokeWidth={2.4} />
+                </button>
+                <button type="button" className="chip-btn home-review-btn" aria-label={`抗遗忘：${student.name}`} onClick={() => setDialog({ kind: 'review-lessons', studentId: student.id })}>
+                  <CalendarDays className="ico" aria-hidden="true" />抗遗忘
+                </button>
+              </div>
             )
           })}
         </>
@@ -187,6 +207,45 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
         </>
       )}
 
+      {dialog?.kind === 'review-lessons' && reviewStudent && (
+        <Dialog title={`${reviewStudent.name}的抗遗忘`} onClose={() => setDialog(null)} wide>
+          {dialog.updatedLessonId && <p className="review-plan-saved" role="status">已更新这节课的抗遗忘安排。</p>}
+          {reviewLessons.length === 0 ? <p className="dialog-text">还没有可安排复习的上课记录。</p> : (
+            <>
+              <p className="dialog-text">选择一节课，生成或重新安排这节课的抗遗忘复习。</p>
+              <ul className="review-lesson-list">
+                {reviewLessons.map((lesson) => {
+                  const tasks = reviewTasks.filter((task) => task.lessonId === lesson.id)
+                  const done = tasks.filter((task) => task.doneAt !== null).length
+                  return (
+                    <li key={lesson.id}>
+                      <button type="button" className="review-lesson-option" onClick={() => setDialog({ kind: 'rebuild-review', studentId: reviewStudent.id, lessonId: lesson.id })}>
+                        <span><b className="num">{formatDateTime(lesson.startedAt)}</b><small>{bookOf(lesson.wordbookId)?.name ?? '原词库已删除'} · {lesson.studied.length} 词</small></span>
+                        <span className="review-lesson-status">{tasks.length ? `待复习 ${tasks.length - done} · 已完成 ${done}` : '尚未安排'}<ChevronRight className="ico" aria-hidden="true" /></span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+          <div className="dialog-actions"><button type="button" className="btn-pill btn-white" onClick={() => setDialog(null)}>关闭</button></div>
+        </Dialog>
+      )}
+      {reviewStudent && reviewLesson && (
+        <ReviewPlanDialog
+          key={reviewLesson.id}
+          lessonStartedAt={reviewLesson.startedAt}
+          wordCount={reviewLesson.studied.length}
+          rebuild={{ label: `${reviewStudent.name} · ${formatDateTime(reviewLesson.startedAt)} 的课`, tasks: reviewTasks.filter((task) => task.lessonId === reviewLesson.id) }}
+          onCancel={() => setDialog({ kind: 'review-lessons', studentId: reviewStudent.id })}
+          onConfirm={async (plan) => {
+            if (await dispatch({ type: 'rebuild-review-plan', studentId: reviewStudent.id, lessonId: reviewLesson.id, plan })) {
+              setDialog({ kind: 'review-lessons', studentId: reviewStudent.id, updatedLessonId: reviewLesson.id })
+            }
+          }}
+        />
+      )}
       {dialog?.kind === 'new-student' && (
         <NewStudentDialog
           wordbooks={data.wordbooks}

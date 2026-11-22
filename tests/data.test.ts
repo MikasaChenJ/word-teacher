@@ -100,6 +100,7 @@ describe('课堂结果写入', () => {
     expect(st['w12|']).toBe('unmastered')
     expect(got.history[0]).toMatchObject({ known: ['w0|', 'w10|'], mastered: ['w11|'], unmastered: ['w1|', 'w12|'] })
     expect(got.history[0]!.studied).toEqual(['w1|', 'w11|', 'w12|'])
+    expect(got.reviews.map((t) => t.wordIds)).toEqual(Array.from({ length: 5 }, () => ['w1|', 'w11|', 'w12|']))
   })
 
   it('同一节课重复提交只记一次', () => {
@@ -254,7 +255,8 @@ describe('抗遗忘', () => {
 
   function lessonOf(d: AppData) {
     const b = d.wordbooks[0]!
-    return finishLesson(startLesson({ words: buildPretestWords(b, {}).words }), { unknown: [0, 1, 2], known: [], masteredQueue: [0, 1] })
+    const lesson = finishLesson(startLesson({ words: buildPretestWords(b, {}).words }), { unknown: [0, 1, 2], known: [3], masteredQueue: [0, 1] })
+    return { ...lesson, finishedAt: day(2026, 5, 1) }
   }
 
   it('日期推算：跨月、跨年、闰年', () => {
@@ -264,30 +266,46 @@ describe('抗遗忘', () => {
     expect(localDate(day(2026, 3, 9))).toBe('2026-03-09')
   })
 
-  it('完成一节课默认不生成抗遗忘：由老师在结课时选日期时间才安排', () => {
-    const { data } = afterFirstLesson(withStudent())
-    expect(data.reviews).toEqual([])
-  })
-
-  it('结课时选了日期和时间：安排一次，复习这节课学过的全部词（含没掌握的）', () => {
+  it('结课默认生成 5 次，每次复习本课实际学过的全部词', () => {
     const d = withStudent()
     const lesson = lessonOf(d)
-    const got = dataReducer(d, { type: 'finish-lesson', lesson, review: slot })
-    expect(got.reviews).toHaveLength(1)
-    expect(got.reviews[0]).toMatchObject({ lessonId: lesson.id, studentId: 'S1', wordbookId: 'B1', n: 1, dueOn: '2026-05-02', dueTime: '16:30', doneAt: null, forgot: [] })
-    expect(got.reviews[0]!.wordIds).toEqual(['w0|', 'w1|', 'w2|'])
-    expect(dataReducer(d, { type: 'finish-lesson', lesson, review: null }).reviews).toEqual([])
-    // 时间可以不选；格式不对不会生成
-    expect(dataReducer(d, { type: 'finish-lesson', lesson, review: { dueOn: '2026-05-02', dueTime: null } }).reviews[0]!.dueTime).toBeNull()
-    expect(dataReducer(d, { type: 'finish-lesson', lesson, review: { dueOn: '明天', dueTime: null } }).reviews).toEqual([])
-    // 同一节课重复提交不重复安排
-    expect(dataReducer(got, { type: 'finish-lesson', lesson, review: slot }).reviews).toHaveLength(1)
+    const got = dataReducer(d, { type: 'finish-lesson', lesson })
+    expect(got.reviews.map((t) => t.dueOn)).toEqual(['2026-05-02', '2026-05-03', '2026-05-04', '2026-05-06', '2026-05-08'])
+    expect(got.reviews.map((t) => t.n)).toEqual([1, 2, 3, 4, 5])
+    for (const task of got.reviews) {
+      expect(task).toMatchObject({ id: `${lesson.id}:r${task.n}`, lessonId: lesson.id, studentId: 'S1', wordbookId: 'B1', dueTime: null, doneAt: null, forgot: [] })
+      expect(task.wordIds).toEqual(['w0|', 'w1|', 'w2|'])
+    }
   })
 
-  it('以后再安排：每次是这节课的下一次，次数由老师定；不存在的课或没学词的课不动', () => {
+  it('10 次计划以选定的首次日期为准，保留首次时间，重复提交不会重排', () => {
+    const d = withStudent()
+    const lesson = { ...lessonOf(d), finishedAt: day(2026, 12, 25) }
+    const reviewPlan = { count: 10, dueOn: '2026-12-31', dueTime: '16:30' } as const
+    const got = dataReducer(d, { type: 'finish-lesson', lesson, reviewPlan })
+    expect(got.history[0]?.endedAt).toBe(lesson.finishedAt)
+    expect(got.reviews.map((t) => t.dueOn)).toEqual([
+      '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-04', '2027-01-06',
+      '2027-01-09', '2027-01-13', '2027-01-20', '2027-01-29', '2027-02-13',
+    ])
+    expect(got.reviews.map((t) => t.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(got.reviews.map((t) => t.dueTime)).toEqual(['16:30', ...Array(9).fill(null)])
+    expect(dataReducer(got, { type: 'finish-lesson', lesson, reviewPlan: { ...reviewPlan, count: 5 } })).toBe(got)
+  })
+
+  it('实际没学词的课只记录学前结果', () => {
+    const d = withStudent()
+    const lesson = { ...lessonOf(d), queue: [], posttestMarks: [] }
+    const got = dataReducer(d, { type: 'finish-lesson', lesson, reviewPlan: { count: 10, dueOn: '2026-05-03', dueTime: '16:30' } })
+    expect(got.history[0]).toMatchObject({ known: ['w3|'], studied: [] })
+    expect(got.reviews).toEqual([])
+    expect(dataReducer(got, { type: 'schedule-review', lessonId: lesson.id, ...slot })).toBe(got)
+  })
+
+  it('旧课没有复习任务时可以补安排；不存在的课和无效日期不动', () => {
     const d = withStudent()
     const lesson = lessonOf(d)
-    let data = dataReducer(d, { type: 'finish-lesson', lesson, review: null })
+    let data: AppData = { ...dataReducer(d, { type: 'finish-lesson', lesson }), reviews: [] }
     data = dataReducer(data, { type: 'schedule-review', lessonId: lesson.id, ...slot })
     data = dataReducer(data, { type: 'schedule-review', lessonId: lesson.id, dueOn: '2026-05-09', dueTime: null })
     expect(data.reviews.map((t) => t.n)).toEqual([1, 2])
@@ -296,10 +314,33 @@ describe('抗遗忘', () => {
     expect(dataReducer(data, { type: 'schedule-review', lessonId: lesson.id, dueOn: 'x', dueTime: null })).toBe(data)
   })
 
+  it('重排指定课，从首个未完成序号起算，保留已完成、补排和其他课', () => {
+    const base = withStudent()
+    const lesson = lessonOf(base)
+    const original = dataReducer(base, { type: 'finish-lesson', lesson })
+    const [first, second, third, fourth, fifth] = original.reviews as [ReviewTask, ReviewTask, ReviewTask, ReviewTask, ReviewTask]
+    const done = { ...first, doneAt: 99, mode: 'word-to-meaning', forgot: first.wordIds.slice(0, 1) } as const
+    const extra = { ...fifth, id: `${lesson.id}:r11`, n: 11 }
+    const other = { ...first, id: 'other:r1', lessonId: 'other' }
+    const before = { ...original, reviews: [done, second, fourth, fifth, extra, other] }
+    const action = { type: 'rebuild-review-plan', lessonId: lesson.id, studentId: 'S1', plan: { count: 5, dueOn: '2026-12-31', dueTime: '15:20' } } as const
+    const result = dataReducer(before, action)
+    expect(result.reviews.find((t) => t.id === first.id)).toBe(done)
+    expect(result.reviews.find((t) => t.id === extra.id)).toBe(extra)
+    expect(result.reviews.find((t) => t.id === other.id)).toBe(other)
+    expect(result.reviews.find((t) => t.id === second.id)).toEqual({ ...second, dueOn: '2026-12-31', dueTime: '15:20' })
+    expect(result.reviews.find((t) => t.id === third.id)).toEqual({ ...third, dueOn: '2027-01-01', dueTime: null })
+    expect(result.progress).toBe(before.progress)
+    expect(result.history).toBe(before.history)
+    expect(dataReducer(result, action)).toBe(result)
+    expect(dataReducer(before, { ...action, studentId: 'other' })).toBe(before)
+    expect(dataReducer(before, { ...action, plan: { ...action.plan, dueOn: '2026-02-30' } })).toBe(before)
+  })
+
   it('改时间、取消安排：只能动还没做的；删掉后再安排，次数不会撞 id', () => {
     const d = withStudent()
     const lesson = lessonOf(d)
-    let data = dataReducer(d, { type: 'finish-lesson', lesson, review: slot })
+    let data = dataReducer(d, { type: 'finish-lesson', lesson })
     const id = data.reviews[0]!.id
     data = dataReducer(data, { type: 'reschedule-review', taskId: id, dueOn: '2026-06-01', dueTime: '09:00' })
     expect(data.reviews[0]).toMatchObject({ dueOn: '2026-06-01', dueTime: '09:00' })
@@ -308,15 +349,16 @@ describe('抗遗忘', () => {
     expect(dataReducer(done, { type: 'reschedule-review', taskId: id, dueOn: '2026-07-01', dueTime: null })).toBe(done)
     expect(dataReducer(done, { type: 'delete-review', taskId: id })).toBe(done)
     const again = dataReducer(done, { type: 'schedule-review', lessonId: lesson.id, ...slot })
-    expect(again.reviews.map((t) => t.n)).toEqual([1, 2])
-    const removed = dataReducer(again, { type: 'delete-review', taskId: again.reviews[1]!.id })
-    expect(removed.reviews).toHaveLength(1)
+    expect(again.reviews.map((t) => t.n)).toEqual([1, 2, 3, 4, 5, 6])
+    const removed = dataReducer(again, { type: 'delete-review', taskId: again.reviews[5]!.id })
+    expect(removed).toEqual(done)
   })
 
   it('状态：安排在今天 / 还没到 / 做完 / 已过（都不限制开始）；待复习数；下一次按日期时间排', () => {
     const d = withStudent()
     const lesson = lessonOf(d)
-    let data = dataReducer(d, { type: 'finish-lesson', lesson, review: { dueOn: '2026-05-02', dueTime: '18:00' } })
+    const saved = dataReducer(d, { type: 'finish-lesson', lesson })
+    let data = dataReducer({ ...saved, reviews: [] }, { type: 'schedule-review', lessonId: lesson.id, dueOn: '2026-05-02', dueTime: '18:00' })
     data = dataReducer(data, { type: 'schedule-review', lessonId: lesson.id, dueOn: '2026-05-02', dueTime: '09:00' })
     data = dataReducer(data, { type: 'schedule-review', lessonId: lesson.id, dueOn: '2026-05-10', dueTime: null })
     const [t1, t2, t3] = data.reviews as [ReviewTask, ReviewTask, ReviewTask]
@@ -336,7 +378,7 @@ describe('抗遗忘', () => {
   it('做完复习：标不会的词改回未掌握；任务记结果；重复提交不生效', () => {
     const d = withStudent()
     const lesson = lessonOf(d)
-    const data = dataReducer(d, { type: 'finish-lesson', lesson, review: slot })
+    const data = dataReducer(d, { type: 'finish-lesson', lesson })
     const id = data.reviews[0]!.id
     expect(statusesOf(data, 'S1', 'B1')['w0|']).toBe('learned')
     const done = dataReducer(data, { type: 'finish-review', taskId: id, mode: 'word-to-meaning', forgotIds: ['w0|', 'w0|', 'not-in-task'], now: 99 })
@@ -350,14 +392,14 @@ describe('抗遗忘', () => {
 
   it('删除学生一起删掉他的复习任务；词库里没有的词跳过', () => {
     const d = withStudent()
-    const data = dataReducer(d, { type: 'finish-lesson', lesson: lessonOf(d), review: slot })
+    const data = dataReducer(d, { type: 'finish-lesson', lesson: lessonOf(d) })
     expect(dataReducer(data, { type: 'delete-student', id: 'S1' }).reviews).toEqual([])
     expect(reviewWords(data.reviews[0]!, makeWords(2)).map((w) => w.id)).toEqual(['w0|', 'w1|'])
   })
 
   it('存档校验：旧数据文件没有 reviews 当作空；任务原样读回；旧版任务（带次数档位、没有时间）也能读；坏格式被拒绝', () => {
     const d = withStudent()
-    const data = dataReducer(d, { type: 'finish-lesson', lesson: lessonOf(d), review: slot })
+    const data = dataReducer(d, { type: 'finish-lesson', lesson: lessonOf(d) })
     const { reviews: _drop, ...old } = data
     expect(parseData(JSON.stringify(old))?.reviews).toEqual([])
     expect(parseData(JSON.stringify(data))).toEqual(data)
