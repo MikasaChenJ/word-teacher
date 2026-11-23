@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Dialog } from '../components/Dialog'
-import type { Wordbook } from '../data/types'
+import { PROFILE_MAX, type Wordbook } from '../data/types'
 
 type Props = {
   wordbooks: Wordbook[]
   existingNames: string[]
-  onCreate: (input: { name: string; note: string; wordbookId: string | null }) => void
+  onCreate: (input: { name: string; note: string; wordbookId: string | null; grade: string; teacher: string }) => void
   onClose: () => void
 }
 
 export function NewStudentDialog({ wordbooks, existingNames, onCreate, onClose }: Props) {
   const [name, setName] = useState('')
+  const [grade, setGrade] = useState('')
+  const [teacher, setTeacher] = useState('')
   const [note, setNote] = useState('')
   const [wordbookId, setWordbookId] = useState<string>(wordbooks[0]?.id ?? '')
   const trimmed = name.trim()
@@ -18,7 +20,7 @@ export function NewStudentDialog({ wordbooks, existingNames, onCreate, onClose }
 
   const submit = () => {
     if (!trimmed) return
-    onCreate({ name: trimmed, note: note.trim(), wordbookId: wordbookId || null })
+    onCreate({ name: trimmed, note: note.trim(), wordbookId: wordbookId || null, grade: grade.trim(), teacher: teacher.trim() })
     onClose()
   }
 
@@ -39,8 +41,16 @@ export function NewStudentDialog({ wordbooks, existingNames, onCreate, onClose }
         </select>
       </label>
       <label className="field-row">
+        <span>年级</span>
+        <input className="input" value={grade} maxLength={PROFILE_MAX} placeholder="可不填，比如高二" onChange={(e) => setGrade(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+      </label>
+      <label className="field-row">
+        <span>代课老师</span>
+        <input className="input" value={teacher} maxLength={PROFILE_MAX} placeholder="可不填，导出评价和反馈时用" onChange={(e) => setTeacher(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+      </label>
+      <label className="field-row">
         <span>备注</span>
-        <input className="input" value={note} placeholder="可不填，比如年级、联系方式" onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        <input className="input" value={note} placeholder="可不填，比如联系方式" onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
       </label>
       <div className="dialog-actions">
         <button type="button" className="btn-pill btn-white" onClick={onClose}>取消</button>

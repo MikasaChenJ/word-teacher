@@ -87,8 +87,20 @@ await page.getByRole('tab', { name: /学生/ }).click()
 await page.getByRole('button', { name: '新建学生' }).click()
 check('没填姓名时不能创建', await page.getByRole('button', { name: '创建' }).isDisabled())
 await page.getByPlaceholder('学生姓名').fill('测试学生')
+await page.getByRole('dialog').getByLabel('年级', { exact: true }).fill(' 高二 ')
+await page.getByRole('dialog').getByLabel('代课老师', { exact: true }).fill('武琳琳')
 await page.getByRole('button', { name: '创建' }).click()
 check('创建后直接进入学生页', (await title()) === '测试学生')
+{
+  const created = (await dataSettled()).students.find((s) => s.name === '测试学生')
+  check('新建学生：年级和代课老师存下来了，首尾空格去掉', created?.grade === '高二' && created?.teacher === '武琳琳', JSON.stringify(created))
+  const gradeInput = page.locator('.card', { hasText: '学生设置' }).getByLabel('年级', { exact: true })
+  check('学生设置里显示年级和代课老师', (await gradeInput.inputValue()) === '高二' &&
+    (await page.locator('.card', { hasText: '学生设置' }).getByLabel('代课老师', { exact: true }).inputValue()) === '武琳琳')
+  await gradeInput.fill('高三')
+  await gradeInput.blur()
+  check('学生设置里改年级：失焦后保存', (await dataSettled()).students.find((s) => s.name === '测试学生')?.grade === '高三')
+}
 await page.screenshot({ path: `${SP}/walk-student-new.png` })
 
 await page.getByRole('radio', { name: '30 分钟' }).click()

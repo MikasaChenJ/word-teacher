@@ -7,7 +7,7 @@ import { formatDateTime } from '../data/format'
 import { ExportDialog } from '../dialogs/ExportDialog'
 import { defaultSlot, localDate } from '../data/review'
 import { NotesProvider, useNotes } from '../notes/NotesContext'
-import type { LessonRecord } from '../data/types'
+import { PROFILE_MAX, type LessonRecord } from '../data/types'
 import { ReviewNext, ReviewTable } from '../components/ReviewSchedule'
 import type { ReviewTask } from '../data/types'
 import { ReviewSlotDialog } from '../dialogs/ReviewSlotDialog'
@@ -227,6 +227,12 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
             <option value="">还没选</option>
             {data.wordbooks.map((b) => <option key={b.id} value={b.id}>{b.name}（{b.words.length} 词）</option>)}
           </select>
+        </label>
+        <label className="field-row"><span>年级</span>
+          <input className="input" defaultValue={student.grade ?? ''} maxLength={PROFILE_MAX} placeholder="可不填，比如高二" onBlur={(e) => e.target.value.trim() !== (student.grade ?? '') && dispatch({ type: 'update-student', id: student.id, patch: { grade: e.target.value } })} />
+        </label>
+        <label className="field-row"><span>代课老师</span>
+          <input className="input" defaultValue={student.teacher ?? ''} maxLength={PROFILE_MAX} placeholder="可不填，导出评价和反馈时用" onBlur={(e) => e.target.value.trim() !== (student.teacher ?? '') && dispatch({ type: 'update-student', id: student.id, patch: { teacher: e.target.value } })} />
         </label>
         <label className="field-row"><span>备注</span>
           <input className="input" defaultValue={student.note} placeholder="可不填" onBlur={(e) => e.target.value.trim() !== student.note && dispatch({ type: 'update-student', id: student.id, patch: { note: e.target.value } })} />
