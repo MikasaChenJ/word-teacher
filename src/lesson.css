@@ -209,7 +209,7 @@
 .stage-review .tool-pill { min-width: 3.55rem; }
 .stage-review .review-language { gap: .5rem; }
 .review-language span { font-size: .85em; font-weight: 600; color: var(--ink-2); }
-.stage-review .review-language[aria-pressed="true"] { background: #f5fdf9; box-shadow: inset 0 0 0 1px var(--green-deep), 0 .2rem 0 rgba(0, 0, 0, .13); }
+.stage-review :is(.review-language, .review-phonetic)[aria-pressed="true"] { background: #f5fdf9; box-shadow: inset 0 0 0 1px var(--green-deep), 0 .2rem 0 rgba(0, 0, 0, .13); }
 
 @media (max-width: 640px) {
   .review-classroom { padding: 1.9rem .65rem .65rem; }

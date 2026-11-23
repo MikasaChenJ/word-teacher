@@ -14,6 +14,8 @@ type Props = {
   target?: boolean
   /** 小喇叭刚读到的词 */
   speaking?: boolean
+  /** 英文露出来时一直带音标（抗遗忘的「音标」开关） */
+  phonetic?: boolean
   /** 传了 onMark 就显示 ✓ ✗ 两个圆钮 */
   mark?: boolean | null
   okLabel?: string
@@ -29,12 +31,12 @@ type Props = {
 
 /** 一行一个单词的白色胶囊。静止时只有英文；点开后显示音标和中文。 */
 export function WordRow({
-  word, number, visibility = 'english', chineseFirst, selected, target, speaking, mark, okLabel, badLabel, onMark, note, noteable, action, onClick,
+  word, number, visibility = 'english', chineseFirst, selected, target, speaking, phonetic, mark, okLabel, badLabel, onMark, note, noteable, action, onClick,
 }: Props) {
   const notes = useNotes()
   const hasNote = Boolean(notes?.notes[word.id])
   const showEnglish = visibility === 'english' || visibility === 'english-meaning'
-  const showPhonetic = visibility === 'english-meaning' && Boolean(word.phonetic)
+  const showPhonetic = Boolean(word.phonetic) && (visibility === 'english-meaning' || (phonetic === true && showEnglish))
   const showMeaning = visibility === 'english-meaning' || visibility === 'chinese-only'
   const meaning = showMeaning && <span className="row-zh">{word.pos && <small>{word.pos}</small>}{word.meaning}</span>
 

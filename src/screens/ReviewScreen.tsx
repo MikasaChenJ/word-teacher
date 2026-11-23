@@ -26,6 +26,7 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [marks, setMarks] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
+  const [showPhonetic, setShowPhonetic] = useState(false)
   const chineseFirst = mode === 'meaning-to-word'
 
   useEffect(() => {
@@ -95,6 +96,7 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
                       chineseFirst={chineseFirst}
                       visibility={open ? 'english-meaning' : chineseFirst ? 'chinese-only' : 'english'}
                       selected={open}
+                      phonetic={showPhonetic}
                       mark={marks[word.id] ?? null}
                       noteable
                       okLabel="会"
@@ -116,22 +118,25 @@ export function ReviewScreen({ data, task, dispatch, onExit }: Props) {
               </div>
             </section>
             <StageFooter
-              info={<span className="review-counts num"><span>会 <b className="t-green">{ok}</b></span><span>不会 <b className="t-red">{bad}</b></span><span>未标 <b>{remaining}</b></span></span>}
+              info={<span className="review-counts num" title={remaining > 0 ? `还有 ${remaining} 个没标` : undefined}><span>正确 <b className="t-green">{ok}</b></span><span>错误 <b className="t-red">{bad}</b></span></span>}
               secondary={
                 <div className="review-tools">
-                  <ToolPill icon={Shuffle} label="乱序" disabled={saving} onClick={() => { hideAnswer(); setSeed((s) => s + 1) }} />
-                  <button type="button" className="btn-pill btn-white" title="没标的全部记为会" disabled={saving || allMarked} onClick={() => setMarks((m) => Object.fromEntries(words.map((w) => [w.id, m[w.id] ?? true])))}>
-                    自动选择
+                  <button type="button" className="btn-pill btn-white review-phonetic" aria-pressed={showPhonetic} title="显示或隐藏音标" disabled={saving} onClick={() => setShowPhonetic((on) => !on)}>
+                    音标
                   </button>
+                  <ToolPill icon={Shuffle} label="乱序" disabled={saving} onClick={() => { hideAnswer(); setSeed((s) => s + 1) }} />
                   <button type="button" className="btn-pill btn-white review-language" aria-label="中／英" aria-pressed={chineseFirst} title="切换中英文提示" disabled={saving} onClick={() => {
                     hideAnswer()
                     setMode(chineseFirst ? 'word-to-meaning' : 'meaning-to-word')
                   }}>
                     中／英 <span>{chineseFirst ? '看中文说英文' : '看英文说中文'}</span>
                   </button>
+                  <button type="button" className="btn-pill btn-white" title="没标的全部记为正确" disabled={saving || allMarked} onClick={() => setMarks((m) => Object.fromEntries(words.map((w) => [w.id, m[w.id] ?? true])))}>
+                    自动选择
+                  </button>
                 </div>
               }
-              primary={{ label: saving ? '保存中…' : '完成本次复习', disabled: !allMarked || saving || task.doneAt !== null, onClick: () => void finish() }}
+              primary={{ label: saving ? '保存中…' : '提交', disabled: !allMarked || saving || task.doneAt !== null, onClick: () => void finish() }}
             />
           </>
         )}
