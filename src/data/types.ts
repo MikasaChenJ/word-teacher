@@ -15,7 +15,13 @@ export type Student = {
   note: string
   wordbookId: string | null
   createdAt: number
+  /** 年级，比如「高二」；旧数据没有 */
+  grade?: string
+  /** 代课老师，导出课程评价和复习反馈时用；旧数据没有 */
+  teacher?: string
 }
+
+export const PROFILE_MAX = 40
 
 /** 看词选中文 / 看中文选词 */
 export type ReviewMode = 'word-to-meaning' | 'meaning-to-word'
@@ -64,7 +70,21 @@ export type LessonRecord = {
   studied: string[]
   mastered: string[]
   unmastered: string[]
+  /** 课程评价里的老师点评；旧数据没有 */
+  comment?: string
 }
+
+/** 一次复习反馈：覆盖 from–to（含两端，本地日期）这段时间里做完的抗遗忘。 */
+export type ReviewFeedback = {
+  id: string
+  studentId: string
+  from: string
+  to: string
+  comment: string
+  createdAt: number
+}
+
+export const COMMENT_MAX = 500
 
 export type ProgressMap = Record<string, WordStatus>
 
@@ -82,5 +102,7 @@ export type AppData = {
   notes: NotesMap
   history: LessonRecord[]
   reviews: ReviewTask[]
+  /** 旧数据没有，读进来当作空的 */
+  feedbacks: ReviewFeedback[]
   prefs: { lastDuration: 30 | 60 }
 }

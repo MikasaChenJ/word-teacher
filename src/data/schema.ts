@@ -1,7 +1,7 @@
 // 数据文件和备份的校验。纯函数，不碰浏览器和文件，服务端和前端都用它。
 // 读存档、导入备份、迁移旧数据，都必须先过这里：宁可拒绝，也不能把坏数据存进去。
-import { emptyData } from './actions'
-import { NOTE_MAX, type AppData, type LessonRecord, type NotesMap, type ProgressMap, type ReviewTask, type Student, type WordStatus, type Wordbook } from './types'
+import { emptyData, isLocalDate } from './actions'
+import { COMMENT_MAX, NOTE_MAX, PROFILE_MAX, type AppData, type LessonRecord, type NotesMap, type ProgressMap, type ReviewFeedback, type ReviewTask, type Student, type WordStatus, type Wordbook } from './types'
 import type { Word } from '../lesson/types'
 
 export const EXPORT_APP = 'word-teacher'
@@ -55,13 +55,27 @@ function readStudent(raw: unknown, index: number): Student {
   if (!isStr(raw.id) || raw.id === '') return fail(`${where}缺少 id`)
   if (!isStr(raw.name) || raw.name.trim() === '') return fail(`${where}缺少姓名`)
   if (raw.wordbookId !== null && raw.wordbookId !== undefined && !isStr(raw.wordbookId)) return fail(`${where}「${raw.name}」的词库格式不对`)
-  return {
+  const student: Student = {
     id: raw.id,
     name: raw.name,
     note: isStr(raw.note) ? raw.note : '',
     wordbookId: isStr(raw.wordbookId) ? raw.wordbookId : null,
     createdAt: isNum(raw.createdAt) ? raw.createdAt : 0,
   }
+  // 年级、老师是后加的可选字段：格式不对就当没填，不拒绝整份数据
+  if (isStr(raw.grade) && raw.grade.trim() !== '') student.grade = raw.grade.trim().slice(0, PROFILE_MAX)
+  if (isStr(raw.teacher) && raw.teacher.trim() !== '') student.teacher = raw.teacher.trim().slice(0, PROFILE_MAX)
+  return student
+}
+
+function readFeedback(raw: unknown, index: number): ReviewFeedback {
+  const where = `第 ${index + 1} 条复习反馈`
+  if (!isRecord(raw)) return fail(`${where}不是对象`)
+  const { id, studentId, from, to, comment, createdAt } = raw
+  if (!isStr(id) || id === '' || !isStr(studentId)) return fail(`${where}缺少 id 或学生`)
+  if (!isLocalDate(from) || !isLocalDate(to) || from > to) return fail(`${where}的时间范围不对`)
+  if (!isStr(comment) || comment.length > COMMENT_MAX) return fail(`${where}的点评格式不对`)
+  return { id, studentId, from, to, comment, createdAt: isNum(createdAt) ? createdAt : 0 }
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -125,7 +139,9 @@ function readRecord(raw: unknown, index: number): LessonRecord {
   if (!isStr(id) || !isStr(studentId) || !isStr(wordbookId)) return fail(`${where}缺少 id、学生或词库`)
   if (!isNum(startedAt) || !isNum(endedAt) || !isNum(durationMinutes)) return fail(`${where}的时间格式不对`)
   if (![known, studied, mastered, unmastered].every(isStrArray)) return fail(`${where}的词条列表格式不对`)
-  return { id, studentId, wordbookId, startedAt, endedAt, durationMinutes, known: known as string[], studied: studied as string[], mastered: mastered as string[], unmastered: unmastered as string[] }
+  const record: LessonRecord = { id, studentId, wordbookId, startedAt, endedAt, durationMinutes, known: known as string[], studied: studied as string[], mastered: mastered as string[], unmastered: unmastered as string[] }
+  if (isStr(raw.comment) && raw.comment.trim() !== '') record.comment = raw.comment.trim().slice(0, COMMENT_MAX)
+  return record
 }
 
 function uniqueIds(items: { id: string }[], what: string) {
@@ -151,8 +167,12 @@ export function validateAppData(value: unknown): ValidationResult {
     const reviews = (Array.isArray(value.reviews) ? value.reviews : []).map(readReview)
     uniqueIds(history, '上课记录')
     uniqueIds(reviews, '复习任务')
+    // 旧版本的数据文件没有复习反馈，当作空的
+    if (value.feedbacks !== undefined && !Array.isArray(value.feedbacks)) return fail('复习反馈数据格式不对')
+    const feedbacks = ((value.feedbacks as unknown[] | undefined) ?? []).map(readFeedback)
+    uniqueIds(feedbacks, '复习反馈')
     const prefs = isRecord(value.prefs) && value.prefs.lastDuration === 30 ? { lastDuration: 30 as const } : { lastDuration: 60 as const }
-    return { ok: true, data: { version: 1, wordbooks, students, progress: readProgress(value.progress), notes: readNotes(value.notes), history, reviews, prefs } }
+    return { ok: true, data: { version: 1, wordbooks, students, progress: readProgress(value.progress), notes: readNotes(value.notes), history, reviews, feedbacks, prefs } }
   } catch (error) {
     if (error instanceof Invalid) return { ok: false, error: error.message }
     throw error
