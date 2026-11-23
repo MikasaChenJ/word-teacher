@@ -3,12 +3,12 @@ import { CalendarClock, Search } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import type { DataAction } from '../data/actions'
 import { formatDateTime } from '../data/format'
-import { addDays, reviewState, shortDate, type ReviewSlot } from '../data/review'
+import { addDays, lessonOriginDate, reviewState, shortDate, type ReviewSlot } from '../data/review'
 import type { AppData, ReviewTask } from '../data/types'
 import { useToday } from '../data/useToday'
 import { ReviewSlotDialog } from '../dialogs/ReviewSlotDialog'
 
-type Entry = { task: ReviewTask; lessonLabel: string }
+type Entry = { task: ReviewTask; lessonLabel: string; origin: string }
 type StudentRow = { name: string; entries: Entry[] }
 type Day = { rows: Map<string, StudentRow>; total: number; pending: number }
 type DayActions = { onReview: (id: string) => void; onEdit: (entry: Entry) => void }
@@ -25,7 +25,7 @@ function collectDays(data: AppData, today: string, query: string) {
     const day = days.get(key) ?? { rows: new Map<string, StudentRow>(), total: 0, pending: 0 }
     const row = day.rows.get(task.studentId) ?? { name, entries: [] }
     const startedAt = lessons.get(task.lessonId)
-    row.entries.push({ task, lessonLabel: startedAt === undefined ? '原课记录缺失' : `${formatDateTime(startedAt)} 的课` })
+    row.entries.push({ task, lessonLabel: startedAt === undefined ? '原课记录缺失' : `${formatDateTime(startedAt)} 的课`, origin: lessonOriginDate(data.history, task.lessonId) })
     day.rows.set(task.studentId, row)
     day.total++
     if (task.doneAt === null) day.pending++
@@ -52,21 +52,24 @@ function AgendaDay({ label, day, overdue = false, onReview, onEdit }: DayActions
         <ul>
           {[...day.rows].map(([id, { name, entries }]) => (
             <li key={id} className="agenda-student">
-              <div><h3>{name}</h3><small className="num">{entries.length} 次复习</small></div>
+              <div className="agenda-who">
+                <span className="agenda-avatar" aria-hidden="true">{[...name][0]}</span>
+                <h3>{name}</h3>
+                <small className="agenda-count num">共 {entries.length} 次</small>
+              </div>
               <ul className="agenda-cards">
                 {entries.map((entry) => {
-                  const { task, lessonLabel } = entry
+                  const { task, lessonLabel, origin } = entry
                   const done = task.doneAt !== null
                   const time = `${overdue ? `${shortDate(task.dueOn)} ` : ''}${task.dueTime ?? '未定时间'}`
-                  const ordinal = `第 ${task.n} 次复习`
-                  const label = `${name} ${time} ${lessonLabel} ${ordinal}`
-                  const content = <><span className="agenda-slot num">{time}</span><span className="agenda-origin">{lessonLabel} <span className="agenda-ordinal">· {ordinal}</span></span></>
+                  const label = `${name} ${time} ${lessonLabel} 第 ${task.n} 次复习${done ? ' 已完成' : ''}`
+                  const content = <><span className="agenda-slot num">{time}</span><span className="agenda-origin num">{origin} 第{task.n}次</span></>
                   return (
                     <li key={task.id} className={`agenda-card${done ? ' is-done' : ''}`}>
-                      {done ? <div className="agenda-card-main">{content}<span className="agenda-done">已完成</span></div> : (
+                      {done ? <div className="agenda-card-main" role="group" aria-label={label}>{content}</div> : (
                         <>
                           <button type="button" className="agenda-card-main" aria-label={`开始复习：${label}`} onClick={() => onReview(task.id)}>{content}</button>
-                          <button type="button" className="agenda-edit" aria-label={`改时间：${label}`} onClick={() => onEdit(entry)}><CalendarClock className="ico" />改时间</button>
+                          <button type="button" className="agenda-edit" aria-label={`改时间：${label}`} title="改时间" onClick={() => onEdit(entry)}><CalendarClock className="ico" /></button>
                         </>
                       )}
                     </li>
@@ -125,10 +128,16 @@ export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, 
   return (
     <AppShell title="抗遗忘日程" onBack={onBack} bodyRef={body}>
       <div className="review-agenda">
-        <label className="agenda-search">
-          <Search className="ico" aria-hidden="true" />
-          <input className="input" type="search" aria-label="搜索学生" placeholder="搜索学生姓名" value={query} onChange={(event) => onQuery(event.target.value)} />
-        </label>
+        <div className="agenda-toolbar">
+          <label className="agenda-search">
+            <Search className="ico" aria-hidden="true" />
+            <input className="input" type="search" aria-label="搜索学生" placeholder="搜索学生姓名" value={query} onChange={(event) => onQuery(event.target.value)} />
+          </label>
+          <ul className="agenda-legend" aria-label="图例">
+            <li><i className="is-word" aria-hidden="true" />单词</li>
+            <li><i className="is-done" aria-hidden="true" />完成</li>
+          </ul>
+        </div>
         {noResults ? <p className="agenda-empty">没有找到该学生的复习安排</p> : (
           <>
             {overdue && <AgendaDay label="逾期待复习" day={overdue} overdue {...actions} />}

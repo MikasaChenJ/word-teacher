@@ -147,12 +147,20 @@ export const reviewOrdinalLabel = (n: number, total: number) => `第 ${n} 次（
 
 /** 「11月20日学的课」；同一个学生同一天上了好几节课时带上上课时间：「11月20日 16:00 学的课」。 */
 export function lessonOriginLabel(history: Pick<LessonRecord, 'id' | 'studentId' | 'startedAt'>[], lessonId: string): string {
+  const origin = lessonOriginDate(history, lessonId)
+  return origin === MISSING_LESSON ? origin : `${origin.includes(' ') ? `${origin} ` : origin}学的课`
+}
+
+const MISSING_LESSON = '原课记录缺失'
+
+/** 日程卡片下方的原课日期：「11月20日」；同一个学生同一天上了好几节课时带上上课时间：「11月20日 16:00」。 */
+export function lessonOriginDate(history: Pick<LessonRecord, 'id' | 'studentId' | 'startedAt'>[], lessonId: string): string {
   const lesson = history.find((r) => r.id === lessonId)
-  if (!lesson) return '原课记录缺失'
+  if (!lesson) return MISSING_LESSON
   const date = localDate(lesson.startedAt)
   const sameDay = history.some((r) => r.id !== lesson.id && r.studentId === lesson.studentId && localDate(r.startedAt) === date)
   const d = new Date(lesson.startedAt)
-  return `${shortDate(date)}${sameDay ? ` ${pad(d.getHours())}:${pad(d.getMinutes())} ` : ''}学的课`
+  return `${shortDate(date)}${sameDay ? ` ${pad(d.getHours())}:${pad(d.getMinutes())}` : ''}`
 }
 
 /** 所有没做的任务里安排得最早的一个（「下一次」）。 */

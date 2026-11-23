@@ -4,7 +4,7 @@ import { applyLessonResult, buildPretestWords, progressKey, statusesOf, UNMASTER
 import { parseData } from '../src/data/schema'
 import { applyAction, DATA_KEY, loadData, saveData } from '../src/data/storage'
 import type { AppData, ReviewTask, Wordbook } from '../src/data/types'
-import { addDays, DEFAULT_REVIEW_PLAN_COUNT, dueReviews, isValidReviewPlan, isValidReviewPlanCount, lessonOriginLabel, lessonReviewTotal, localDate, nextReview, REVIEW_PLAN_COUNTS, reviewOrdinalLabel, reviewState, reviewWords } from '../src/data/review'
+import { addDays, DEFAULT_REVIEW_PLAN_COUNT, dueReviews, isValidReviewPlan, isValidReviewPlanCount, lessonOriginDate, lessonOriginLabel, lessonReviewTotal, localDate, nextReview, REVIEW_PLAN_COUNTS, reviewOrdinalLabel, reviewState, reviewWords } from '../src/data/review'
 import { finishLesson, makeWords, startLesson } from './helpers'
 
 const book = (n = 30): Wordbook => ({ id: 'B1', name: '测试词库', importedAt: 0, words: makeWords(n) })
@@ -322,6 +322,9 @@ describe('抗遗忘', () => {
     expect(lessonOriginLabel([...history, { id: 'L2', studentId: 'S1', startedAt: startedAt + 3_600_000 }], 'L1')).toBe('11月20日 16:00 学的课')
     expect(lessonOriginLabel([...history, { id: 'L2', studentId: 'S2', startedAt }], 'L1')).toBe('11月20日学的课')
     expect(lessonOriginLabel(history, 'nope')).toBe('原课记录缺失')
+    expect(lessonOriginDate(history, 'L1')).toBe('11月20日')
+    expect(lessonOriginDate([...history, { id: 'L2', studentId: 'S1', startedAt: startedAt + 3_600_000 }], 'L1')).toBe('11月20日 16:00')
+    expect(lessonOriginDate(history, 'nope')).toBe('原课记录缺失')
   })
 
   it('实际没学词的课只记录学前结果', () => {
