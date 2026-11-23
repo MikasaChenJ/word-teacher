@@ -246,3 +246,17 @@
 .note-sheet textarea:focus { outline: none; border-color: var(--green); background: #fff; }
 .note-sheet footer { display: flex; justify-content: space-between; color: var(--ink-3); font-size: .92rem; }
 .note-sheet footer .is-saved { color: var(--green-deep); }
+
+.review-pronunciation[aria-pressed="true"],
+.row.is-selected .review-pronunciation[aria-pressed="true"] { color: #a8660d; opacity: 1; }
+.review-pronunciation[aria-pressed="true"] .ico { fill: #f4bf42; }
+
+.review-completed-label { padding: .3rem .65rem; border-radius: 999px; background: var(--mint-soft); color: var(--green-deep); font-weight: 700; }
+.review-saved-marks { display: flex; flex: none; align-items: center; gap: .35rem; padding-right: .55rem; font-size: .85rem; font-weight: 700; color: var(--green-deep); }
+.review-saved-marks .ico { width: 1rem; color: #98600d; fill: #f4bf42; }
+.review-saved-marks .is-forgotten { color: var(--red); }
+@media (max-width: 720px) {
+  .review-panel-actions { right: .85rem; top: 1rem; }
+  .review-panel-actions .chip-btn { padding-inline: .65rem; }
+  .review-saved-marks { padding-right: .25rem; }
+}

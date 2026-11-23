@@ -3,7 +3,7 @@ import { CalendarClock, Search } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import type { DataAction } from '../data/actions'
 import { formatDateTime } from '../data/format'
-import { addDays, lessonOriginDate, reviewState, shortDate, type ReviewSlot } from '../data/review'
+import { addDays, lessonOriginDate, localDate, reviewState, shortDate, type ReviewSlot } from '../data/review'
 import type { AppData, ReviewTask } from '../data/types'
 import { useToday } from '../data/useToday'
 import { ReviewSlotDialog } from '../dialogs/ReviewSlotDialog'
@@ -40,7 +40,7 @@ function collectDays(data: AppData, today: string, query: string) {
   return days
 }
 
-function AgendaDay({ label, day, overdue = false, onReview, onEdit }: DayActions & { label: string; day: Day; overdue?: boolean }) {
+function AgendaDay({ label, day, overdue = false, onReview, onEdit, onFeedback }: DayActions & { label: string; day: Day; overdue?: boolean; onFeedback: (id: string, entries: Entry[]) => void }) {
   const titleId = useId()
   return (
     <section className={`agenda-day${overdue ? ' is-overdue' : ''}`} aria-labelledby={titleId}>
@@ -66,7 +66,11 @@ function AgendaDay({ label, day, overdue = false, onReview, onEdit }: DayActions
                   const content = <><span className="agenda-slot num">{time}</span><span className="agenda-origin num">{origin} 第{task.n}次</span></>
                   return (
                     <li key={task.id} className={`agenda-card${done ? ' is-done' : ''}`}>
-                      {done ? <div className="agenda-card-main" role="group" aria-label={label}>{content}</div> : (
+                      {done ? (
+                        <button type="button" className="agenda-card-main" aria-label={`查看单词：${label}`} onClick={() => onReview(task.id)}>
+                          {content}<span className="agenda-view-words">查看单词</span>
+                        </button>
+                      ) : (
                         <>
                           <button type="button" className="agenda-card-main" aria-label={`开始复习：${label}`} onClick={() => onReview(task.id)}>{content}</button>
                           <button type="button" className="agenda-edit" aria-label={`改时间：${label}`} title="改时间" onClick={() => onEdit(entry)}><CalendarClock className="ico" /></button>
@@ -76,6 +80,7 @@ function AgendaDay({ label, day, overdue = false, onReview, onEdit }: DayActions
                   )
                 })}
               </ul>
+              <button type="button" className="text-link agenda-feedback" onClick={() => onFeedback(id, entries)}>复习反馈</button>
             </li>
           ))}
         </ul>
@@ -92,9 +97,10 @@ type Props = {
   scrollTop: number
   onReview: (id: string, scrollTop: number) => void
   onBack: () => void
+  onFeedback: (studentId: string, date: string) => void
 }
 
-export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, onReview, onBack }: Props) {
+export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, onReview, onBack, onFeedback }: Props) {
   const today = useToday()
   const tomorrow = addDays(today, 1)
   const days = useMemo(() => collectDays(data, today, query), [data, today, query])
@@ -119,10 +125,15 @@ export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, 
   }
 
   const actions: DayActions = { onReview: (id) => onReview(id, body.current?.scrollTop ?? 0), onEdit: setEditing }
+  function openFeedback(id: string, date: string, entries: Entry[]) {
+    const completedDates = entries.flatMap(({ task }) => task.doneAt === null ? [] : [localDate(task.doneAt)]).sort()
+    onFeedback(id, completedDates.includes(date) ? date : completedDates.at(-1) ?? date)
+  }
+
   function renderDay(date: string) {
     const prefix = date === today ? '今天 ' : date === tomorrow ? '明天 ' : ''
     const dateLabel = date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : `${date.slice(0, 4)}年${shortDate(date)}`
-    return <AgendaDay key={date} label={prefix + dateLabel} day={days.get(date)!} {...actions} />
+    return <AgendaDay key={date} label={prefix + dateLabel} day={days.get(date)!} onFeedback={(id, entries) => openFeedback(id, date, entries)} {...actions} />
   }
 
   return (
@@ -140,7 +151,7 @@ export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, 
         </div>
         {noResults ? <p className="agenda-empty">没有找到该学生的复习安排</p> : (
           <>
-            {overdue && <AgendaDay label="逾期待复习" day={overdue} overdue {...actions} />}
+            {overdue && <AgendaDay label="逾期待复习" day={overdue} overdue onFeedback={(id) => onFeedback(id, today)} {...actions} />}
             {future.map(renderDay)}
             {past.length > 0 && (
               <details className="agenda-past">

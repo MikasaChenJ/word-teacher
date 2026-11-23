@@ -321,3 +321,112 @@ button.agenda-card-main:hover .agenda-origin { color: var(--ink); }
 .export-note { margin-top: 0; }
 .export-error { color: var(--red); font-weight: 600; }
 .export-done { color: var(--green-deep); font-weight: 600; }
+
+/* 课后反馈 */
+.agenda-student:has(.agenda-feedback) { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto; }
+.agenda-feedback { white-space: nowrap; justify-self: start; }
+.feedback-dates { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.feedback-dates label { display: grid; gap: .3rem; color: var(--ink-2); }
+.feedback-preview { padding: clamp(.8rem, 3vw, 1.4rem); border: 1px solid #cce5dc; border-radius: 1rem; }
+.feedback-period { color: var(--green-deep); font-weight: 700; }
+.feedback-details { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem .9rem; padding: 0; margin: .55rem 0 1rem; overflow-wrap: anywhere; }
+.feedback-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; border-radius: .75rem; padding: .8rem; background: var(--mint-soft); color: var(--green-deep); }
+.feedback-stats dd { margin: .1rem 0 0; font-size: 1.55rem; font-weight: 700; }
+.feedback-section { margin: 1rem 0; overflow-wrap: anywhere; }
+.feedback-section h3, .feedback-comment > span { color: var(--green-deep); font-weight: 700; }
+.feedback-section p { margin: .25rem 0; }
+.feedback-comment { display: grid; gap: .4rem; }
+.feedback-comment textarea { width: 100%; resize: vertical; }
+.feedback-actions { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .agenda-student:has(.agenda-feedback) { grid-template-columns: 1fr; }
+}
+.feedback-summary { margin: .8rem 0 .45rem; color: var(--green-deep); font-weight: 700; }
+.feedback-word-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; margin: .55rem 0 0; padding: 0; list-style: none; }
+.feedback-word-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .45rem; padding: .35rem .55rem; border: 1px solid #dceae4; border-radius: .42rem; background: #f8fcfa; }
+.feedback-word-list span { color: var(--ink-2); }
+.feedback-presets { margin-top: .75rem; }
+.feedback-preset-categories, .feedback-preset-options { display: flex; gap: .4rem; flex-wrap: wrap; }
+.feedback-preset-categories { margin-bottom: .45rem; }
+.feedback-presets .btn-pill { padding: .25rem .75rem; font-size: .85rem; min-height: 2rem; }
+.feedback-preset-categories [aria-pressed="true"] { background: var(--mint-soft); color: var(--green-deep); font-weight: 700; }
+@media (max-width: 520px) {
+  .feedback-word-list { grid-template-columns: 1fr; }
+}
+
+.feedback-word-group { margin-top: .7rem; }
+.feedback-word-group h4 { margin: 0; color: var(--green-deep); font-size: .92rem; }
+
+/* 抗遗忘反馈 */
+.dialog.is-form.review-feedback-dialog {
+  width: min(52rem, calc(100vw - 2rem));
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: .8rem;
+  overflow: hidden;
+  padding-bottom: .85rem;
+  color: #172823;
+}
+.review-feedback-dialog > h2 { margin: 0; }
+.review-feedback-dialog .feedback-dates {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: .65rem;
+  margin: 0;
+  padding: .65rem .8rem;
+  border: 1px solid #e0e9e4;
+  border-radius: .8rem;
+  background: #f6f9f7;
+}
+.review-feedback-dialog .feedback-dates > p { display: flex; align-items: center; gap: .4rem; align-self: center; margin: 0; font-weight: 700; }
+.review-feedback-dialog .feedback-dates label { gap: .22rem; font-size: .82rem; font-weight: 600; }
+.review-feedback-dialog .feedback-dates .input { min-width: 0; height: 2.5rem; border-width: 1px; border-radius: .55rem; padding: 0 .6rem; font-size: .94rem; }
+.review-feedback-preview { display: grid; gap: 1.15rem; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 0 .15rem .5rem; scroll-padding-top: .4rem; }
+.review-feedback-overview { padding: .85rem 1rem; border: 1px solid #d8e8df; border-radius: .9rem; background: #edf6f1; }
+.review-feedback-profile { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .9rem; overflow-wrap: anywhere; }
+.review-feedback-profile h3 { font-size: 1.23rem; }
+.review-feedback-profile span, .review-feedback-preview .feedback-summary { color: #416257; font-size: .88rem; }
+.review-feedback-preview .feedback-summary { margin: .35rem 0 0; font-weight: 500; }
+.review-feedback-preview .feedback-stats { margin: .8rem 0 0; padding: 0; background: transparent; gap: .55rem; }
+.review-feedback-preview .feedback-stats > div { padding: .5rem .65rem; border: 1px solid #dbe9e1; border-radius: .6rem; background: #fff; }
+.review-feedback-preview .feedback-stats dt { font-size: .84rem; }
+.review-feedback-preview .feedback-stats dd { margin: .1rem 0 0; font-size: 1.45rem; line-height: 1.15; }
+.review-feedback-preview .feedback-stats small { margin-left: .25rem; font-size: .7rem; font-weight: 500; }
+.review-feedback-nav { display: flex; flex-wrap: wrap; gap: .35rem .6rem; padding-bottom: .65rem; border-bottom: 1px solid #e0e9e4; }
+.review-feedback-nav button { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.1rem; padding: .2rem .45rem; border: 0; border-radius: .35rem; background: #fff; color: #145442; cursor: pointer; font: inherit; font-size: .88rem; font-weight: 700; }
+.review-feedback-nav button:hover { background: #edf6f1; }
+.review-feedback-nav .ico { width: .95rem; height: .95rem; }
+.review-feedback-arrow { width: .75rem; height: .75rem; }
+.review-feedback-block { min-width: 0; scroll-margin-top: .45rem; }
+.review-feedback-block > h3 { margin: 0 0 .55rem; font-size: 1.08rem; }
+.review-feedback-record, .review-feedback-empty, .review-feedback-comment { border: 1px solid #dce8e1; border-radius: .8rem; padding: .8rem .9rem; }
+.review-feedback-record + .review-feedback-record { margin-top: .6rem; }
+.review-feedback-record > header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .5rem .75rem; }
+.review-feedback-record h4 { margin: 0; font-size: .98rem; }
+.review-feedback-record header p, .review-feedback-note, .review-feedback-empty { margin: .25rem 0 0; color: #416257; font-size: .84rem; overflow-wrap: anywhere; }
+.review-feedback-note { margin-top: .5rem; }
+.review-feedback-record-stats { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.review-feedback-record-stats li { padding: .23rem .45rem; border-radius: .32rem; background: #edf6f1; color: #245d4c; font-size: .8rem; }
+.review-feedback-record-stats li.is-forgotten { background: #fff1dd; color: #81511b; }
+.review-feedback-record .feedback-word-group h4 { display: flex; align-items: center; gap: .45rem; color: #245d4c; font-size: .87rem; }
+.review-feedback-record .feedback-word-group h4 span { color: #416257; font-size: .75rem; font-weight: 500; }
+.review-feedback-record .feedback-word-group.is-forgotten h4 { color: #81511b; }
+.review-feedback-record .feedback-word-list { margin-top: .35rem; font-size: .88rem; overflow-wrap: anywhere; }
+.review-feedback-record .feedback-word-list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
+.review-feedback-empty { background: #f8faf9; }
+.review-feedback-comment .feedback-comment > span { font-size: 1.05rem; }
+.review-feedback-comment .feedback-comment textarea { height: auto; min-height: 5.5rem; padding: .6rem .75rem; font-size: .98rem; }
+.dialog.is-form.review-feedback-dialog .feedback-actions { position: static; gap: .5rem; align-items: center; margin: 0; padding: .65rem 0 0; border-top: 1px solid #e0e9e4; background: #fff; }
+.review-feedback-dialog .feedback-actions .btn-pill { padding: .42rem .75rem; font-size: .9rem; }
+@media (max-width: 520px) {
+  .dialog.is-form.review-feedback-dialog { width: calc(100vw - 1rem); padding: 1rem; }
+  .review-feedback-dialog .feedback-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-feedback-dialog .feedback-dates > p { grid-column: 1 / -1; font-size: .9rem; }
+  .review-feedback-profile h3 { font-size: 1.12rem; }
+  .review-feedback-nav { gap: .2rem; }
+  .review-feedback-nav button { padding-inline: .3rem; }
+  .review-feedback-dialog .feedback-actions [role] { flex-basis: 100%; }
+}
+
+.agenda-card.is-done:focus-within, .agenda-card.is-done:hover { border-color: var(--green); }
+.agenda-view-words { padding: 0 .6rem .45rem; color: var(--green-deep); font-size: .84rem; font-weight: 700; }

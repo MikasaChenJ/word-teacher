@@ -322,6 +322,29 @@ check('10 次以新选的日期起算，时间只显示在第一次', plannedDat
 await page.screenshot({ path: `${SP}/walk-review-plan-dialog.png` })
 await generatePlan.click()
 await page.locator('.ribbon h1', { hasText: '测试学生' }).waitFor() // 要等服务端确认保存成功才会跳转
+const lessonFeedback = page.getByRole('dialog', { name: '英语课程评价' })
+await lessonFeedback.getByLabel('老师点评').fill('今天单词掌握有进步')
+await lessonFeedback.getByRole('button', { name: '声音洪亮' }).click()
+await lessonFeedback.getByRole('button', { name: '学习成果' }).click()
+await lessonFeedback.getByRole('button', { name: '掌握扎实' }).click()
+const expectedLessonComment = '今天单词掌握有进步。\n声音洪亮。\n掌握扎实。'
+check('课程评价预设按分类追加，并保留老师已经填写的点评', await lessonFeedback.getByLabel('老师点评').inputValue() === expectedLessonComment)
+await lessonFeedback.getByRole('button', { name: '保存点评' }).click()
+await lessonFeedback.getByText('点评已保存。').waitFor()
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
+async function checkFeedbackPng(dialog, label) {
+  await dialog.getByRole('button', { name: '复制 PNG' }).click()
+  await dialog.getByText('PNG 已复制，可以直接粘贴。').waitFor()
+  const pixels = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read()
+    const png = await items[0].getType('image/png')
+    const bitmap = await createImageBitmap(png)
+    return { types: items[0].types, width: bitmap.width, height: bitmap.height }
+  })
+  check(label, pixels.types.includes('image/png') && pixels.width === 880 && pixels.height > 0)
+}
+await checkFeedbackPng(lessonFeedback, '课程评价复制有效的高清 PNG')
+await lessonFeedback.getByRole('button', { name: '关闭' }).click()
 check('完成后回到学生页', (await title()) === '测试学生')
 let d = await dataSettled()
 const wordId = (i) => demo.words[i].id
@@ -334,6 +357,9 @@ check('学生页显示这节课的记录', (await page.locator('.history li').co
 await page.reload()
 await page.locator('.s-row', { hasText: '测试学生' }).click() // 刷新后回到首页，再点进这个学生
 check('刷新后数据还在，记录没有重复', (await dataSettled()).history.length === 1 && (await page.locator('.history li').count()) === 1)
+await page.getByRole('button', { name: '课程评价', exact: true }).click()
+check('重新打开课程评价时显示已保存的点评', await lessonFeedback.getByLabel('老师点评').inputValue() === expectedLessonComment)
+await lessonFeedback.getByRole('button', { name: '关闭' }).click()
 await page.screenshot({ path: `${SP}/walk-student-after.png` })
 
 // =============== 三·补、抗遗忘 ===============
@@ -372,14 +398,61 @@ await page.locator('.row-main').nth(0).click()
 const rv2 = await page.evaluate(() => document.querySelector('.row.is-selected .row-en')?.textContent)
 check('点一下显示英文，同时发音', Boolean(rv2) && (await lastSound()) !== null, String(rv2))
 check('没标完时「提交」点不了', await page.getByRole('button', { name: '提交', exact: true }).isDisabled())
+const undoReview = page.getByRole('button', { name: '撤销', exact: true })
+const starReview = page.getByRole('button', { name: '发音待加强' }).first()
+check('复习撤销：标记之前无法撤销', await undoReview.isDisabled())
+await page.getByRole('button', { name: '不会', exact: true }).first().click()
+await starReview.click()
+await page.getByRole('button', { name: '自动选择' }).click()
+check('自动选择保留先前的不会标记', (await page.locator('.circle-btn.ok.is-on').count()) === 6)
+await undoReview.click()
+check('撤销自动选择保留原有正误及发音标记', (await page.locator('.circle-btn.ok.is-on').count()) === 0 &&
+  (await page.locator('.circle-btn.bad.is-on').count()) === 1 && await starReview.getAttribute('aria-pressed') === 'true')
+await page.keyboard.press('Control+z')
+check('快捷键撤销发音星标', await starReview.getAttribute('aria-pressed') === 'false')
+await undoReview.click()
+check('撤销单词判错后回到未标记', (await page.locator('.circle-btn.bad.is-on').count()) === 0 && await undoReview.isDisabled())
 await page.getByRole('button', { name: '自动选择' }).click()
 check('自动选择：没标的全记为会', (await page.locator('.circle-btn.ok.is-on').count()) === 7)
+await starReview.click()
 await page.getByRole('button', { name: '提交', exact: true }).click()
+const reviewFeedback = page.getByRole('dialog', { name: '英语复习反馈' })
+await reviewFeedback.getByText('需加强发音的单词').waitFor()
+check('提前完成的复习按完成日期汇总，并显示实测词数', (await reviewFeedback.locator('.feedback-stats dd b').allInnerTexts()).join(',') === '7,7,0')
+check('全对的复习保留统计，只列需要加强发音的实测词和释义',
+  await reviewFeedback.getByRole('list', { name: /复习 7 · 正确 7 · 遗忘 0/ }).count() === 1 &&
+  await reviewFeedback.getByRole('list', { name: '答对的单词' }).count() === 0 &&
+  await reviewFeedback.getByRole('list', { name: '遗忘的单词' }).count() === 0 &&
+  (await reviewFeedback.getByRole('list', { name: '英中词表' }).innerText()).includes(demo.words[0].meaning))
+await reviewFeedback.getByRole('navigation', { name: '反馈内容' }).getByRole('button', { name: '老师点评' }).click()
+await reviewFeedback.getByRole('button', { name: '课后建议' }).click()
+await reviewFeedback.getByRole('button', { name: '加强发音练习' }).click()
+await reviewFeedback.getByRole('button', { name: '保存点评' }).click()
+await reviewFeedback.getByText('点评已保存。').waitFor()
+await checkFeedbackPng(reviewFeedback, '复习反馈复制有效的高清 PNG')
+await reviewFeedback.getByRole('button', { name: '关闭' }).click()
+await page.getByRole('button', { name: '复习反馈', exact: true }).click()
+check('重新打开复习反馈时显示已保存的点评', await reviewFeedback.getByLabel('老师点评').inputValue() === '加强发音练习。')
+await reviewFeedback.getByRole('button', { name: '关闭' }).click()
 await page.locator('.ribbon h1', { hasText: '测试学生' }).waitFor()
 d = await dataSettled()
-check('复习完成：第 1 次记为已做，全会，进度没变', d.reviews[0].doneAt !== null && d.reviews[0].mode === 'meaning-to-word' && d.reviews[0].forgot.length === 0)
+check('复习完成：第 1 次记为已做，全会，进度没变', d.reviews[0].doneAt !== null && d.reviews[0].mode === 'meaning-to-word' && d.reviews[0].forgot.length === 0 && d.reviews[0].testedWords.length === 7)
 check('学生页：这次显示已完成', (await page.locator('.rv-chip.is-done').count()) === 1)
 check('已有安排的课，记录里没有"安排抗遗忘"按钮', (await page.getByRole('button', { name: '安排抗遗忘' }).count()) === 0)
+await page.locator('.rv-chip.is-done').click()
+await page.getByRole('button', { name: '查看单词', exact: true }).click()
+await page.getByRole('heading', { name: '复习记录' }).waitFor()
+check('学生课程表可重开已完成复习，展示英中和原发音标记', (await page.locator('.row-en').count()) === 7 &&
+  (await page.locator('.row-zh').count()) === 7 && (await page.getByRole('img', { name: '发音待加强' }).count()) === 1 &&
+  (await page.getByRole('button', { name: '提交', exact: true }).count()) === 0)
+await page.getByRole('button', { name: '返回', exact: true }).click()
+await page.getByRole('button', { name: '返回', exact: true }).click()
+await page.getByRole('button', { name: '抗遗忘日程', exact: true }).click()
+await page.getByRole('button', { name: /^查看单词：/ }).click()
+await page.getByRole('heading', { name: '复习记录' }).waitFor()
+check('抗遗忘日程可重开已完成复习，查看不改写记录', (await page.locator('.row-en').count()) === 7 &&
+  JSON.stringify((await data()).reviews[0]) === JSON.stringify(d.reviews[0]))
+await page.getByRole('button', { name: '返回', exact: true }).click()
 // 模拟旧课没有复习任务，再用记录上的按钮补安排
 await page.evaluate(async () => {
   const cur = (await (await fetch('/api/data')).json()).data

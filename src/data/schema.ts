@@ -90,8 +90,27 @@ function readReview(raw: unknown, index: number): ReviewTask {
   if (!isStr(dueOn) || !DATE_RE.test(dueOn)) return fail(`${where}的到期日格式不对`)
   if (!isStrArray(wordIds) || !isStrArray(forgot ?? [])) return fail(`${where}的词条列表格式不对`)
   if (doneAt !== null && doneAt !== undefined && !isNum(doneAt)) return fail(`${where}的完成时间格式不对`)
+  const { testedCount, testedWords, pronunciationIds } = raw
+  const validIds = new Set(wordIds)
+  const missedCount = new Set(((forgot as string[] | undefined) ?? []).filter((id) => validIds.has(id))).size
+  if (testedCount !== undefined && (!isNum(testedCount) || !Number.isInteger(testedCount) || testedCount < missedCount || testedCount > validIds.size)) return fail(`${where}的实测词数不对`)
+  if (pronunciationIds !== undefined && (!isStrArray(pronunciationIds) || pronunciationIds.some((id) => !validIds.has(id)))) return fail(`${where}的发音标记不对`)
+  let savedWords: ReviewTask['testedWords']
+  if (testedWords !== undefined) {
+    if (!Array.isArray(testedWords)) return fail(`${where}的实测词条格式不对`)
+    savedWords = testedWords.map((entry) => {
+      if (!isRecord(entry) || !isStr(entry.id) || !validIds.has(entry.id) || !isStr(entry.word) || !isStr(entry.meaning)) return fail(`${where}的实测词条格式不对`)
+      return { id: entry.id, word: entry.word, meaning: entry.meaning }
+    })
+    const recorded = new Set(savedWords.map(({ id }) => id))
+    const marked = [...(forgot as string[] | undefined ?? []), ...(pronunciationIds ?? [])]
+    if (recorded.size !== savedWords.length || (testedCount !== undefined && testedCount !== recorded.size) || marked.some((id) => !recorded.has(id))) return fail(`${where}的实测词条和结果不一致`)
+  }
   return {
     id, lessonId, studentId, wordbookId, n, dueOn, wordIds,
+    ...(savedWords === undefined ? {} : { testedWords: savedWords }),
+    ...(testedCount === undefined ? {} : { testedCount }),
+    ...(pronunciationIds === undefined ? {} : { pronunciationIds: [...new Set(pronunciationIds)] }),
     dueTime: isStr(dueTime) ? dueTime : null,
     doneAt: isNum(doneAt) ? doneAt : null,
     mode: mode === 'word-to-meaning' || mode === 'meaning-to-word' ? mode : null,

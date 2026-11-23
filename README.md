@@ -1,35 +1,74 @@
-# WordClass (词课堂)
+# 词课堂 · WordClass
 
-A local web tool for one-on-one vocabulary tutoring. The teacher runs it on their own computer (Mac or Windows) and shares the browser window over a video meeting; the student studies along.
+词课堂是一款给英语老师用的 **一对一单词教学工具**。老师在 Windows 或 Mac 上启动软件，在浏览器里操作，再通过视频会议共享屏幕。学生跟着读词、答题，老师负责判定掌握情况、安排复习和发送课后反馈。
 
-- **Teacher-only**: no accounts, no database. A small local server (bound to `127.0.0.1`) stores data in a file on the computer, caches word pronunciations and serves the page.
-- **Classroom flow**: pre-test → per group of five words (memorize in 24 steps → group review → listen-and-recognize → eliminate game, with a mixed check every three groups) → mixed review of all words → post-test → lesson summary.
-- **Students and word books**: a roster with saved progress; the next lesson picks up where the last one stopped (unmastered words first). Import word books from Excel, CSV or JSON.
-- **Anti-forgetting reviews**: choose a 5- or 10-review plan at the end of a lesson. The teacher can adjust individual dates and times, and review by "word → meaning" or "meaning → word".
-- **Per-word notes** and **PDF worksheet export** (five templates) for every lesson.
-- **Backup** export/import, plus an automatic daily backup.
-- **Shipping**: Mac (Apple silicon) and Windows 64-bit zips that bundle Node.js — teachers install nothing and double-click a launcher.
+软件运行在老师自己的电脑上。学生和老师都无需注册账号。词库、学生进度和课堂记录保存在本机，换电脑时可通过备份迁移。
 
-The UI is in Chinese (the users are Chinese-speaking teachers and students). Code comments are mostly in Chinese too.
+## 老师怎么开始
 
-**If you are taking over development, read [`docs/HANDOFF.md`](docs/HANDOFF.md) first**: business rules, algorithms, design decisions, known issues, how to test and how to package.
+| 系统 | 解压后双击 |
+| --- | --- |
+| Windows 64 位（x64） | `Start-WordClass.bat` |
+| Mac（Apple 芯片） | `Start-WordClass.command` |
+
+发布包已内置 Node.js。解压整个文件夹后双击启动文件，软件会打开浏览器。若浏览器没有自动打开，可访问 `http://127.0.0.1:5180`。
+
+1. 在首页的「词库」载入示例词库，或导入自己的 Excel、CSV、TSV、分隔文本或 JSON 文件。导入前可以预览词条。
+2. 新建学生、选择词库，按需填写年级和代课老师。进入学生页后，选择要教的单元和课时，再点「开始上课」。
+3. 按课堂提示完成检测和练习。确认结课后，系统保存学习记录，并可按所选计划生成抗遗忘任务。
+4. 在学生页或「抗遗忘日程」安排与完成复习。课后可以填写点评、复制反馈图片，或导出练习单。
+
+## 有哪些功能
+
+| 功能 | 老师可以做什么 |
+| --- | --- |
+| **学生与词库** | 管理学生、年级、代课老师和备注。按学生、词库查看学习进度和上课历史。更新同一本词库时，匹配上的词条保留原有进度。 |
+| **单词课堂** | 学前检测筛出不会的词，通常每五词一组，依次做单词识记、本组复习、听音识词、消词练习和混组检查，最后进行全词混合复习、学后检测和小结。可在小结后继续学更多词，也可退出后续上未完成的课。 |
+| **学习进度与笔记** | 结课保存已会、已掌握、未掌握的词。下节课优先检查上次未掌握的词。词条笔记跟着学生和词库，可在后续上课时继续查看。 |
+| **抗遗忘计划** | 正课结束时可以生成 1–10 次复习，默认 5 次。可补排、改期、取消未完成的任务，也可提前开始。日程按日期和学生显示安排。 |
+| **抗遗忘课堂** | 支持看英文说中文、看中文说英文、播放发音、标会或不会、标记发音待加强。提交前可用「撤销」或 `⌘Z` / `Ctrl+Z` 恢复上一步标记。已完成任务可从日程和学生课表打开「查看单词」，回看英中释义、正误和发音标记。 |
+| **正课课程评价** | 结课后查看学习词数、掌握情况和词库进度。可以从上课记录再次打开、保存老师点评、选用常用点评短语，并「复制 PNG」后粘贴到聊天窗口。 |
+| **抗遗忘复习反馈** | 按实际完成日期汇总指定学生的复习次数和词数，逐次查看正确与遗忘统计。词表列出遗忘词和需要加强发音的词。支持点评预设、保存点评和复制 PNG。 |
+| **PDF 练习单** | 从上课记录导出中填英、英填中等五种练习单。可以选全部本课学习词或只导出未掌握词，按需附上答案。选择多个版本时下载 ZIP。 |
+| **备份与恢复** | 首页可导出整份 JSON 备份，并在另一台电脑导入。系统在当天首次写入前自动备份已有数据。 |
+
+## 用了什么技术
+
+| 部分 | 技术 | 在项目里做什么 |
+| --- | --- | --- |
+| 浏览器界面 | React 19、TypeScript、Vite、CSS、Lucide | 显示学生管理、课堂、复习日程和反馈。课堂按阶段运行，老师的操作推动课堂进度。 |
+| 本地服务 | Node.js 原生 HTTP | 给浏览器提供页面和本地 API，只监听 `127.0.0.1`。开发时由 Vite 接入，发布包由独立的 `server.mjs` 启动。 |
+| 数据保存 | 本地 JSON、浏览器 localStorage | 本地服务保存学生、词库、进度和已完成记录。未完成的课堂草稿保存在当前浏览器。项目无需单独安装数据库。 |
+| Excel、PDF、图片 | SheetJS、pdf-lib、Noto 字体、Canvas、Clipboard API | 读取 Excel，生成带中文字体的 PDF，以及把反馈图写入剪贴板。 |
+| 发音 | 有道音频、浏览器语音合成 | 本地服务缓存单词音频。音频暂不可用时，可以用浏览器提供的英文语音朗读。首次获取有道音频需要联网。 |
+| 构建与验证 | esbuild、yazl、Vitest、Playwright、Oxlint | 打包独立服务和发布 ZIP，执行单元测试、浏览器流程检查和代码检查。 |
+
+## 数据在哪里
+
+| 内容 | 默认位置 |
+| --- | --- |
+| 学生、词库、课堂记录、复习记录和反馈 | Mac 的 `~/.word-teacher/data.json`，Windows 的 `%USERPROFILE%\.word-teacher\data.json` |
+| 自动备份和导入前备份 | 数据目录下的 `backups/` |
+| 发音缓存 | 数据目录下的 `audio/` |
+| 未完成的正课草稿 | 启动课堂的浏览器内，使用 `http://127.0.0.1:5180` 这个地址恢复 |
+
+换电脑时，先在旧电脑用首页的「备份」导出，再在新电脑导入。导入会替换新电脑当前的数据，系统会先保存导入前备份。未完成的课堂草稿随浏览器保留，建议在旧电脑完成后再迁移。
+
+## 从源码运行与打包
+
+开发人员需要 Node.js 和 npm。已发布的 Windows 包使用 Node.js 22.22.3。
 
 ```bash
-npm install
-npm run dev             # http://127.0.0.1:5180/
-npm test                # unit tests (vitest)
-npm run e2e             # headless Chrome walks the whole flow against an isolated test server
-npm run package         # build Mac / Windows zips → ~/WordTeacher-release
-npm run verify:package  # verify the packages
-npm run e2e:package     # run the e2e walk against the packaged production build
+npm ci
+npm run dev             # http://127.0.0.1:5180
+npm run build           # 类型检查 + 网页构建
+npm test                # Vitest
+npm run e2e             # 独立临时数据的浏览器测试
+npm run package         # 生成 Windows 和 Mac ZIP
+npm run verify:package  # 校验发布包
+npm run e2e:package     # 用打包产物运行浏览器测试
 ```
 
-**Tests must never read or write `~/.word-teacher/data.json`** — that is the user's real student data. See HANDOFF sections 2 and 9.
+打包默认输出到 `~/WordTeacher-release/`，包含 Windows、Mac 的 ZIP 和 `SHA256SUMS.txt`。打包脚本会校验官方 Node.js 运行时。开发和测试试验应使用独立的数据目录，避免覆盖教师的学生数据。
 
-## Tech
-
-Vite + React 19 + TypeScript (strict), plain CSS with rem units, lucide-react, vitest, oxlint. Local server on Node (no framework). `pdf-lib` + Noto fonts for PDF export, SheetJS for Excel import. No Tailwind, no state library.
-
-## License of bundled fonts
-
-`public/fonts/` contains subsets of Noto Sans SC and Noto Sans (SIL Open Font License 1.1, see `public/fonts/OFL.txt`). `scripts/build-fonts.py` regenerates them.
+开发者可阅读[开发交接文档](docs/HANDOFF.md)了解课堂规则、数据格式和打包原理。[在线版规划](docs/ONLINE_PLAN.md)记录未来的联网版本设计。随包分发的 Noto 字体按 [SIL Open Font License 1.1](public/fonts/OFL.txt) 授权。

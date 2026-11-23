@@ -104,7 +104,9 @@ export function ReviewTable({ tasks, history, today, onStart, onSchedule, onResc
                   {openTask.doneAt !== null && <> · 不会 {openTask.forgot.length} 个</>}
                 </span>
                 <span className="muted">{STATE_TEXT[reviewState(openTask, today)]}</span>
-                {openTask.doneAt === null && (
+                {openTask.doneAt !== null ? (
+                  <button type="button" className="btn-pill btn-white" onClick={() => onStart(openTask.id)}>查看单词</button>
+                ) : (
                   <span className="rv-detail-actions">
                     <button type="button" className="text-link" onClick={() => onReschedule(openTask)}>改时间</button>
                     <button type="button" className="text-link is-danger" onClick={() => onDelete(openTask)}>取消安排</button>

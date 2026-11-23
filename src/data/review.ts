@@ -200,21 +200,27 @@ export function reviewWords(task: Pick<ReviewTask, 'wordIds'>, words: Word[]): W
   })
 }
 
-export type FinishReview = { taskId: string; mode: ReviewTask['mode']; forgotIds: string[]; now: number }
+export type FinishReview = { taskId: string; mode: ReviewTask['mode']; forgotIds: string[]; testedIds?: string[]; pronunciationIds?: string[]; now: number }
 
 /** 做完一次复习：记结果；标「不会」的词改回「未掌握」，下节课学前检测排在最前。 */
 export function applyReviewResult(data: AppData, input: FinishReview): AppData {
   const task = data.reviews.find((t) => t.id === input.taskId)
   if (!task || task.doneAt !== null) return data
   const inTask = new Set(task.wordIds)
-  const forgot = [...new Set(input.forgotIds)].filter((id) => inTask.has(id))
+  const book = data.wordbooks.find((item) => item.id === task.wordbookId)
+  const requested = new Set((input.testedIds ?? task.wordIds).filter((id) => inTask.has(id)))
+  const testedWords = input.testedIds && book ? reviewWords({ wordIds: [...requested] }, book.words)
+    .map(({ id, word, meaning }) => ({ id, word, meaning })) : undefined
+  const tested = testedWords ? new Set(testedWords.map(({ id }) => id)) : requested
+  const forgot = [...new Set(input.forgotIds)].filter((id) => tested.has(id))
+  const pronunciationIds = [...new Set(input.pronunciationIds ?? [])].filter((id) => tested.has(id))
   const key = `${task.studentId}:${task.wordbookId}`
   const progress = { ...(data.progress[key] ?? {}) }
   for (const id of forgot) progress[id] = 'unmastered'
   return {
     ...data,
     progress: forgot.length > 0 ? { ...data.progress, [key]: progress } : data.progress,
-    reviews: data.reviews.map((t) => (t.id === task.id ? { ...t, doneAt: input.now, mode: input.mode, forgot } : t)),
+    reviews: data.reviews.map((t) => (t.id === task.id ? { ...t, doneAt: input.now, mode: input.mode, forgot, ...(input.testedIds ? { testedCount: tested.size } : {}), ...(testedWords ? { testedWords } : {}), ...(pronunciationIds.length ? { pronunciationIds } : {}) } : t)),
   }
 }
 

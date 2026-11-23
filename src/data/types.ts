@@ -48,6 +48,9 @@ export type ReviewTask = {
   mode: ReviewMode | null
   /** 复习里标「不会」的词 */
   forgot: string[]
+  testedCount?: number
+  testedWords?: Pick<Word, 'id' | 'word' | 'meaning'>[]
+  pronunciationIds?: string[]
 }
 
 /**

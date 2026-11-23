@@ -29,13 +29,15 @@ type Props = {
   onResume: () => void
   onDiscard: () => void
   onReview: (taskId: string) => void
+  onLessonFeedback: (lessonId: string) => void
+  onReviewFeedback: (date: string) => void
 }
 
 const NO_NOTES: Record<string, string> = {}
 const HISTORY_LIMIT = 30
 const HISTORY_PREVIEW = 3
 
-export function StudentScreen({ data, dispatch, studentId, activeLesson, activeStudentName, onBack, onStart, onResume, onDiscard, onReview }: Props) {
+export function StudentScreen({ data, dispatch, studentId, activeLesson, activeStudentName, onBack, onStart, onResume, onDiscard, onReview, onLessonFeedback, onReviewFeedback }: Props) {
   const student = data.students.find((s) => s.id === studentId)
   const [duration, setDuration] = useState<LessonDuration>(data.prefs.lastDuration)
   const [units, setUnits] = useState<string[]>([])
@@ -153,6 +155,7 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
       {reviews.length > 0 && (
         <section className="card">
           <h3>抗遗忘课程表</h3>
+          <button type="button" className="text-link" onClick={() => onReviewFeedback(today)}>复习反馈</button>
           <ReviewTable
             tasks={reviews}
             history={history}
@@ -191,6 +194,7 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
               <li key={r.id}>
                 <span className="num">{formatDateTime(r.startedAt)}</span>
                 <span>学 <b className="num">{r.studied.length}</b> 词，掌握 <b className="num t-green">{r.mastered.length}</b>{r.unmastered.length > 0 && <>，没掌握 <b className="num t-amber">{r.unmastered.length}</b></>}</span>
+                <button type="button" className="btn-pill btn-white row-gen" onClick={() => onLessonFeedback(r.id)}>课程评价</button>
                 {r.studied.length > 0 && !hasReviews(r.id) && (
                   <button type="button" className="btn-pill btn-white row-gen" onClick={() => setSlotDialog({ kind: 'new', lessonId: r.id })}>安排抗遗忘</button>
                 )}

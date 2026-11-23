@@ -1,6 +1,6 @@
 # WordClass — developer handoff
 
-> Updated 2026-11-19. Read this whole file before changing anything. Business rules in this file are authoritative; for code details read `src/lesson/`.
+> Updated 2026-11-23. Start with the [Chinese project overview](../README.md) for the user workflow and stack. This document contains the developer handoff and implementation details.
 > The UI text is Chinese. Words in quotes below ("会/不会", "掌握/未掌握", …) are the Chinese labels the user sees.
 
 ## 1. What this is
@@ -9,7 +9,7 @@ A **local web tool** for one-on-one vocabulary tutoring. A teacher operates it i
 
 - One user (the teacher). No login, no database. A small **local server bound to `127.0.0.1`** stores the data in a file, caches pronunciations and serves the page (section 9).
 - Desktop only: **Mac (Apple silicon) and Windows 64-bit**. Teachers receive a zip that bundles Node.js and double-click a launcher (section 10).
-- It re-creates the **classroom flow** of a reference project (a SaaS with a backend, "word-coach") without accounts, scheduling or a backend. Algorithms that were copied from it are marked "copied" below.
+- It re-creates the **classroom flow** of a reference project (a SaaS with a backend, "word-coach") with a local server and teacher-managed review scheduling. Algorithms that were copied from it are marked "copied" below.
 - The user is already using it for real: `~/.word-teacher/data.json` holds real students, a real word book (imported from the user's Excel file, 496 entries) and lesson records. **No test, script or experiment may touch that file** (section 2).
 
 ## 2. Commands and testing rules
@@ -314,11 +314,12 @@ WordClass/
 After the post-test summary, "返回继续学习" (`continue-lesson`) folds the round's "know" marks and post-test results into `LessonState.earlier`, then starts a new pre-test with **unmarked words after the last word picked in the previous round, wrapping to unmarked words before it when reaching the end**. Words marked "know" and words already picked for learning do not reappear. On finish `lessonTotals()` merges all rounds into one lesson record. In the second round's pre-test, "结束本课" (`end-lesson`) goes straight to the summary. The button disappears when no words remain. Remaining time is never enforced.
 
 ### 11.2 Anti-forgetting reviews (`src/data/review.ts`)
-- Clicking "完成" for a lesson with studied words opens "安排抗遗忘复习". The teacher sets the first date and time, then previews a 5- or 10-review plan. The 5-review plan uses the chosen date and offsets of 1, 2, 4, and 6 more days; the 10-review plan adds offsets of 9, 13, 20, 29, and 44 days. Only the first review gets the chosen time. `finish-lesson.reviewPlan` saves the plan and lesson together. A lesson with zero studied words only saves its record.
+- Clicking "完成" for a lesson with studied words opens "安排抗遗忘复习". The teacher sets the first date and time, then previews 1–10 reviews (default 5). Dates use the first N offsets from 0, 1, 2, 4, 6, 9, 13, 20, 29, and 44 days. Only the first review gets the chosen time. `finish-lesson.reviewPlan` saves the plan and lesson together. A lesson with zero studied words only saves its record.
 - On the student page, the teacher can use "安排抗遗忘" on a lesson record without tasks and "+ 再安排一次" at the end of a schedule row (`schedule-review`, `n` = highest existing + 1). A pending task offers "改时间" (`reschedule-review`) and "取消安排" (`delete-review`).
 - A task freezes all words studied in that lesson. Date/time is only a plan: **a review can be started at any time**. States: `due` (planned today), `overdue`, `upcoming`, `done`; the home page badge "待复习 N" counts due + overdue; "next review" = earliest unfinished by date + time. Old tasks (with `total`, without `dueTime`) still load; `total` is ignored.
-- `ReviewScreen`: the teacher first chooses "word → meaning" or "meaning → word", marks each word know / don't know; `finish-review` stores the result; words marked "don't know" go back to `unmastered` (first in the next pre-test). Review results are stored on the task (`doneAt`, `mode`, `forgot`), not in lesson records. Leaving a review midway does not save it.
-- UI: `components/ReviewSchedule.tsx` — a "next review" card and one capsule row per lesson (click a capsule for details); fully finished lessons collapse to the latest one.
+- `ReviewScreen`: the teacher chooses English or Chinese prompts, marks know / don't know, and can flag pronunciation separately. Undo covers individual marks, pronunciation flags, and bulk auto-selection. It is available until submission.
+- `finish-review` stores completion time, direction, forgotten IDs, pronunciation IDs, and the tested words with their displayed English and Chinese. Forgotten words return to `unmastered` for the next pre-test. Older tasks can use matching entries from their wordbook.
+- The review agenda and the student schedule both offer 「查看单词」 for completed tasks. This opens the saved review as a read-only word list with playback and result markers. Leaving an in-progress review before submission does not save the draft.
 
 ### 11.3 Word notes
 - Notes belong to **student + word book + word** (`AppData.notes`), not to a lesson: write once, shown in every later lesson and export. Max 2000 chars (`NOTE_MAX`); empty text deletes (`set-note`). Deleting a student deletes their notes; deleting a word book keeps them. Old data files without `notes` load as empty.
@@ -328,6 +329,12 @@ After the post-test summary, "返回继续学习" (`continue-lesson`) folds the 
 - Each lesson record has "导出练习单" (`ExportDialog`). Five templates (fill-in Chinese→English, English→Chinese, English + phonetic, bilingual, English + teacher notes), scope (all studied words / only unmastered), optional answer page for fill-in templates. One template → one PDF; several → one zip (`fflate`). File name `student-date-template.pdf` (Windows-illegal characters replaced by `_`). Content in `src/export/sheets.ts` (pure), PDF in `src/export/pdf.ts` (`pdf-lib` + `@pdf-lib/fontkit`, generated in the browser, lazy-loaded).
 - **Fonts** (`public/fonts/`, SIL OFL): Noto Sans SC subset to GB2312 + ASCII and **converted to TrueType outlines** (~2.3 MB), and Noto Sans (Latin + IPA). `scripts/build-fonts.py` rebuilds them. **They are embedded whole (`subset: false`)**: pdf-lib's subsetter garbles CFF fonts and also drops glyphs for this font (verified), so each PDF is ~1.5 MB. Characters missing from both fonts (rare hanzi outside GB2312) print as "?" and never break generation.
 - Not verified: opening the generated PDFs on a real Windows machine.
+
+### 11.5 Feedback and clipboard images
+
+- The lesson report opens after a successful finish and can be reopened from the student's lesson history. The feedback dialog shows lesson results and current wordbook progress. It persists the teacher comment on the lesson record.
+- The review report filters completed tasks by student and actual completion date. It shows totals and per-task stats. The word lists cover forgotten words and those flagged for pronunciation practice. Review comments are saved for the student and date range.
+- Both reports provide editable comment presets and 「复制 PNG」. The browser builds a single image on a Canvas and writes it to the clipboard. Report data is assembled in `src/data/reports.ts` and image rendering lives in `src/export/report-png.ts`. Very large date ranges may exceed the single-image limit.
 
 ## 12. Known issues and open questions
 

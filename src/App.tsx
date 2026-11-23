@@ -3,6 +3,7 @@ import { buildPretestWords, statusesOf, UNMASTERED_NOTE } from './data/progress'
 import type { Student } from './data/types'
 import { useAppData } from './data/useAppData'
 import { LoadingScreen, ServiceDownScreen, Toasts } from './components/StatusScreens'
+import { LessonFeedbackDialog, ReviewFeedbackDialog } from './dialogs/FeedbackDialog'
 import { ConfirmDialog } from './dialogs/TextDialogs'
 import { createLesson, type LessonDuration, type LessonState } from './lesson/reducer'
 import { loadActiveLesson, saveActiveLesson } from './lesson/useLesson'
@@ -16,6 +17,8 @@ import { StudentScreen } from './screens/StudentScreen'
 
 type Route = { name: 'home' } | { name: 'student'; id: string } | { name: 'lesson' } | { name: 'agenda' } |
   { name: 'review'; taskId: string; from: 'agenda' | 'student' }
+
+type Feedback = { kind: 'lesson'; lessonId: string } | { kind: 'review'; studentId: string; date: string }
 
 type PendingStart = { student: Student; units: string[]; duration: LessonDuration }
 
@@ -49,6 +52,7 @@ function App() {
   const [tab, setTab] = useState<HomeTab>('students')
   const [agendaQuery, setAgendaQuery] = useState('')
   const [agendaScroll, setAgendaScroll] = useState(0)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [pending, setPending] = useState<PendingStart | null>(null)
 
   const studentName = (id: string) => data.students.find((s) => s.id === id)?.name ?? LEGACY_NAME
@@ -94,6 +98,14 @@ function App() {
 
   const toasts = <Toasts notice={notice} error={error} onDismissNotice={dismissNotice} onDismissError={dismissError} />
 
+  const record = feedback?.kind === 'lesson' ? data.history.find((item) => item.id === feedback.lessonId) : undefined
+  const feedbackStudentId = feedback?.kind === 'review' ? feedback.studentId : record?.studentId
+  const feedbackStudent = data.students.find((item) => item.id === feedbackStudentId)
+  const closeFeedback = () => setFeedback(null)
+  const feedbackDialog = feedbackStudent && (record
+    ? <LessonFeedbackDialog key={record.id} data={data} student={feedbackStudent} lesson={record} dispatch={dispatch} onClose={closeFeedback} />
+    : feedback?.kind === 'review' && <ReviewFeedbackDialog key={`${feedback.studentId}/${feedback.date}`} data={data} student={feedbackStudent} date={feedback.date} dispatch={dispatch} onClose={closeFeedback} />)
+
   if (route.name === 'lesson' && lesson) {
     return (
       <>
@@ -113,6 +125,7 @@ function App() {
           // 服务端确认保存成功后才清掉课堂现场，失败时可以重试结课。
           if (!(await dispatch({ type: 'finish-lesson', lesson: state, reviewPlan }))) return false
           discard()
+          setFeedback({ kind: 'lesson', lessonId: state.id })
           setRoute(backTo(state.studentId))
           return true
         }}
@@ -129,7 +142,11 @@ function App() {
         <>
           {toasts}
           <NotesProvider studentId={task.studentId} wordbookId={task.wordbookId} notes={notesOf(task.studentId, task.wordbookId)} dispatch={dispatch}>
-            <ReviewScreen key={task.id} data={data} task={task} dispatch={dispatch} onExit={() => setRoute(route.from === 'agenda' ? { name: 'agenda' } : backTo(task.studentId))} />
+            <ReviewScreen key={task.id} data={data} task={task} dispatch={dispatch} onExit={() => setRoute(route.from === 'agenda' ? { name: 'agenda' } : backTo(task.studentId))}
+              onFinish={(date) => {
+                setRoute(route.from === 'agenda' ? { name: 'agenda' } : backTo(task.studentId))
+                setFeedback({ kind: 'review', studentId: task.studentId, date })
+              }} />
           </NotesProvider>
         </>
       )
@@ -140,12 +157,14 @@ function App() {
     return (
       <>
         {toasts}
+        {feedbackDialog}
         <ReviewAgendaScreen
           data={data}
           dispatch={dispatch}
           query={agendaQuery}
           onQuery={setAgendaQuery}
           scrollTop={agendaScroll}
+          onFeedback={(studentId, date) => setFeedback({ kind: 'review', studentId, date })}
           onBack={() => setRoute({ name: 'home' })}
           onReview={(taskId, scrollTop) => {
             setAgendaScroll(scrollTop)
@@ -161,6 +180,7 @@ function App() {
   return (
     <>
       {toasts}
+      {feedbackDialog}
       {route.name === 'student' ? (
         <StudentScreen
           data={data}
@@ -172,6 +192,8 @@ function App() {
           onStart={(options) => student && requestStart({ student, ...options })}
           onResume={resume}
           onDiscard={discard}
+          onLessonFeedback={(lessonId) => setFeedback({ kind: 'lesson', lessonId })}
+          onReviewFeedback={(date) => setFeedback({ kind: 'review', studentId: route.id, date })}
           onReview={(taskId) => setRoute({ name: 'review', taskId, from: 'student' })}
         />
       ) : (
