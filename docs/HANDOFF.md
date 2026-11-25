@@ -1,6 +1,6 @@
 # WordClass — developer handoff
 
-> Updated 2026-11-23. Start with the [Chinese project overview](../README.md) for the user workflow and stack. This document contains the developer handoff and implementation details.
+> Updated 2026-11-25. Start with the [Chinese project overview](../README.md) for the user workflow and stack. This document contains the developer handoff and implementation details.
 > The UI text is Chinese. Words in quotes below ("会/不会", "掌握/未掌握", …) are the Chinese labels the user sees.
 
 ## 1. What this is
@@ -93,7 +93,7 @@ Pattern: start with `1,2,1,2`; each new word k walks back down to 1, passes 2, a
 
 ### 4.4 Stage rules
 
-**Pre-test** (`stages/Pretest.tsx`): 30 words per page, paged. Clicking a word plays it and shows the meaning on even clicks. Each row has ✓ (know) / ✗ (don't know) buttons with a synthesized tone (880 Hz / 196 Hz). **"Auto select" only affects the current page**: keep the first 5 ✗, and if fewer than 5, fill up from the unmarked words in order; ✓ marks are untouched (`pretest.ts`). At least one ✗ is needed to start. Words from earlier lessons that were unmastered carry the note "上次未掌握".
+**Pre-test** (`stages/Pretest.tsx`): continuous infinite-scroll list (initially renders 30 words and appends 30 more as the teacher scrolls near the bottom or marks near the end, incrementally prefetching newly revealed voices). Clicking a word plays it and shows the meaning on even clicks. Each row has ✓ (know) / ✗ (don't know) buttons with a synthesized tone (880 Hz / 196 Hz). **"Auto select" applies across all pre-test words**: keep the first 5 ✗, and if fewer than 5, fill up from the unmarked words in order; ✓ marks are untouched (`pretest.ts`). At least one ✗ is needed to start. Words from earlier lessons that were unmastered carry the note "上次未掌握".
 
 **Memorize** (`stages/CardStage.tsx`): `targetIndex = sequence[step] - 1`; that row gets `is-target` (orange glow, `breathe` animation). **Selected = solid green with white text; target = light row with orange glow; they must be clearly distinguishable** (user requirement). Clicking the target plays, updates visibility, `step + 1`, and is pushed on the undo stack. **Clicking a wrong card only plays and changes visibility; it never advances.** After the last step the stage auto-advances to group review after ~500 ms (only if the last action was `click-card`, so undo does not bounce forward). No step counter, no progress bar, no "continue" button and no scissors here. Shuffle changes only the display positions, not the sequence. **The speaker button in this stage replaces the teacher's hand: each press does exactly what clicking the highlighted word does** (same sound, visibility, step).
 
@@ -317,9 +317,9 @@ After the post-test summary, "返回继续学习" (`continue-lesson`) folds the 
 - Clicking "完成" for a lesson with studied words opens "安排抗遗忘复习". The teacher sets the first date and time, then previews 1–10 reviews (default 5). Dates use the first N offsets from 0, 1, 2, 4, 6, 9, 13, 20, 29, and 44 days. Only the first review gets the chosen time. `finish-lesson.reviewPlan` saves the plan and lesson together. A lesson with zero studied words only saves its record.
 - On the student page, the teacher can use "安排抗遗忘" on a lesson record without tasks and "+ 再安排一次" at the end of a schedule row (`schedule-review`, `n` = highest existing + 1). A pending task offers "改时间" (`reschedule-review`) and "取消安排" (`delete-review`).
 - A task freezes all words studied in that lesson. Date/time is only a plan: **a review can be started at any time**. States: `due` (planned today), `overdue`, `upcoming`, `done`; the home page badge "待复习 N" counts due + overdue; "next review" = earliest unfinished by date + time. Old tasks (with `total`, without `dueTime`) still load; `total` is ignored.
-- `ReviewScreen`: the teacher chooses English or Chinese prompts, marks know / don't know, and can flag pronunciation separately. Undo covers individual marks, pronunciation flags, and bulk auto-selection. It is available until submission.
-- `finish-review` stores completion time, direction, forgotten IDs, pronunciation IDs, and the tested words with their displayed English and Chinese. Forgotten words return to `unmastered` for the next pre-test. Older tasks can use matching entries from their wordbook.
-- The review agenda and the student schedule both offer 「查看单词」 for completed tasks. This opens the saved review as a read-only word list with playback and result markers. Leaving an in-progress review before submission does not save the draft.
+- `ReviewScreen`: the teacher switches between English→Chinese (`word-to-meaning`) and Chinese→English (`meaning-to-word`) prompts, and **each direction maintains its own independent know / don't know marks** (`marksByMode`) while pronunciation flags are shared per word. Submitting requires at least one direction to be completely marked and no direction partially marked. Auto-select fills only the current direction; undo covers marks, pronunciation flags, and auto-select until submission.
+- `finish-review` stores completion time, direction (`mode`), per-direction forgotten lists in optional `results` (`{ 'word-to-meaning'?: { forgot }, 'meaning-to-word'?: { forgot } }`), union `forgot` IDs across tested directions, pronunciation IDs, and the tested words with their displayed English and Chinese. Forgotten words in any direction return to `unmastered` for the next pre-test. Older tasks without `results` fall back to `mode` + `forgot`.
+- The review agenda and the student schedule both offer 「查看单词」 for completed tasks. This opens the saved review as a read-only word list with playback and result markers (showing both `英→中` and `中→英` outcomes when both directions were tested). Leaving an in-progress review before submission does not save the draft.
 
 ### 11.3 Word notes
 - Notes belong to **student + word book + word** (`AppData.notes`), not to a lesson: write once, shown in every later lesson and export. Max 2000 chars (`NOTE_MAX`); empty text deletes (`set-note`). Deleting a student deletes their notes; deleting a word book keeps them. Old data files without `notes` load as empty.
@@ -333,7 +333,7 @@ After the post-test summary, "返回继续学习" (`continue-lesson`) folds the 
 ### 11.5 Feedback and clipboard images
 
 - The lesson report opens after a successful finish and can be reopened from the student's lesson history. The feedback dialog shows lesson results and current wordbook progress. It persists the teacher comment on the lesson record.
-- The review report filters completed tasks by student and actual completion date. It shows totals and per-task stats. The word lists cover forgotten words and those flagged for pronunciation practice. Review comments are saved for the student and date range.
+- The review report filters completed tasks by student and actual completion date. Top-level overview totals deduplicate by unique words tested per task (a word missed in either direction counts as forgotten); when both directions were tested in a task, the per-task breakdown shows separate English→Chinese and Chinese→English stats and forgotten word lists. Review comments are saved for the student and date range.
 - Both reports provide editable comment presets and 「复制 PNG」. The browser builds a single image on a Canvas and writes it to the clipboard. Report data is assembled in `src/data/reports.ts` and image rendering lives in `src/export/report-png.ts`. Very large date ranges may exceed the single-image limit.
 
 ## 12. Known issues and open questions
@@ -353,7 +353,6 @@ After the post-test summary, "返回继续学习" (`continue-lesson`) folds the 
 - Student / word-book / progress data syncs between two windows when a window regains focus; changes are serialized on the server.
 - Pronunciation depends on the local server; opening `dist/index.html` directly falls back to browser speech and cannot read data. Always run via the launcher or `npm run dev`.
 - Youdao is sometimes slow (1.5–3.5 s, occasional timeouts); one retry, then speech fallback.
-- Pre-test "auto select" only works on the current page (30 words).
 - Re-importing a book whose word + POS no longer match changes ids and loses progress for those entries; the dialog shows how many keep progress before confirming.
 - A review left midway is not saved.
 - No pause button.
