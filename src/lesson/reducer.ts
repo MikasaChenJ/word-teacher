@@ -293,10 +293,7 @@ function apply(s: Ctx, action: LessonAction, now: number): { next: Ctx; record: 
       return { next: { ...s, pretestMarks: setAt(s.pretestMarks, action.index, action.known) }, record: true }
     case 'pretest-auto': {
       if (s.stage !== 'pretest') return keep
-      const { start, end } = pretestPageRange(s)
-      const page = autoSelectUnknowns(s.pretestMarks.slice(start, end))
-      const marks = s.pretestMarks.slice()
-      page.forEach((m, i) => { marks[start + i] = m })
+      const marks = autoSelectUnknowns(s.pretestMarks)
       return { next: { ...s, pretestMarks: marks }, record: true }
     }
     case 'pretest-page': {

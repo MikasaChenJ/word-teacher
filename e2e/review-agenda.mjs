@@ -138,7 +138,7 @@ test('从学生行选择同日的指定课程并重新生成计划', async (t) =
   assert.deepEqual(saved.progress, seed.progress)
 })
 
-test('课堂默认英文，切换保留乱序和标记，只有保存成功才完成', async (t) => {
+test('课堂默认英文，切换保留乱序并分别记录中英两方向，只有保存成功才完成', async (t) => {
   const page = await openApp(t)
   await page.locator('.s-row', { hasText: '小明' }).click()
   await page.getByRole('button', { name: /^第 2 次，.*16:30/ }).click()
@@ -180,37 +180,61 @@ test('课堂默认英文，切换保留乱序和标记，只有保存成功才�
   await page.getByRole('button', { name: '乱序' }).click()
   const order = await page.locator('.row-no').allTextContents()
   const firstIndex = Number(order[0]) - 1
+  const secondIndex = Number(order[1]) - 1
+  // 英转中：标第 1 行不会
   await rows.first().getByRole('button', { name: '不会', exact: true }).click()
   assert.match(await page.locator('.review-counts').innerText(), /正确\s*0\s*错误\s*1/)
   await prompts.first().click()
   assert.equal(await page.locator('.row-zh').count(), 1)
+  // 切到中转英：乱序保留，但标记独立（第 1 行未标）
   await toggle.click()
   assert.equal(await page.locator('.row-zh').count(), 7)
   assert.equal(await page.getByText(seed.wordbooks[0].words.find((w) => w.id === timed.wordIds[firstIndex]).word, { exact: true }).count(), 0)
   assert.deepEqual(await page.locator('.row-no').allTextContents(), order)
-  assert.equal(await rows.first().locator('.bad.is-on').count(), 1)
-  await toggle.click()
-  assert.equal(await page.locator('.row-zh').count(), 0)
-  await toggle.click()
+  assert.equal(await rows.first().locator('.bad.is-on').count(), 0)
+  // 中转英：标第 2 行不会，再自动选择补全中转英；此时英转中只标了 1 个，不允许提交
+  await rows.nth(1).getByRole('button', { name: '不会', exact: true }).click()
   await page.getByRole('button', { name: '自动选择' }).click()
   assert.equal(await page.locator('.ok.is-on').count(), 6)
+  assert.equal(await page.locator('.stage-footer .btn-green').isDisabled(), true)
+  // 切回英转中：第 1 行仍是不会，补全英转中后允许提交
+  await toggle.click()
+  assert.equal(await page.locator('.row-zh').count(), 0)
+  assert.equal(await rows.first().locator('.bad.is-on').count(), 1)
+  await page.getByRole('button', { name: '自动选择' }).click()
+  assert.equal(await page.locator('.ok.is-on').count(), 6)
+  await toggle.click()
   assert.equal(await savedData().then((d) => d.reviews.find((r) => r.id === timed.id).doneAt), null)
   const action = '**/api/data/action'
   await page.route(action, (route) => route.fulfill({ status: 500, json: { error: '模拟保存失败' } }))
   await finish.click()
   await page.getByText(/没能保存/).waitFor()
   await page.waitForFunction(() => !document.querySelector('.stage-footer .btn-green')?.disabled)
-  assert.equal(await rows.first().locator('.bad.is-on').count(), 1)
+  assert.equal(await rows.nth(1).locator('.bad.is-on').count(), 1)
   assert.equal(await savedData().then((d) => d.reviews.find((r) => r.id === timed.id).doneAt), null)
   await page.unroute(action)
   await finish.click()
-  await page.getByRole('heading', { name: '小明', exact: true }).waitFor()
+  const feedback = page.getByRole('dialog', { name: '英语复习反馈' })
+  await feedback.waitFor()
+  assert.deepEqual(await feedback.locator('.feedback-stats dd b').allInnerTexts(), ['7', '5', '2'])
+  assert.equal(await feedback.getByRole('list', { name: '看英文说中文 · 遗忘的单词' }).count(), 1)
+  assert.equal(await feedback.getByRole('list', { name: '看中文说英文 · 遗忘的单词' }).count(), 1)
+  await feedback.getByRole('button', { name: '关闭', exact: true }).click()
+  await page.getByRole('heading', { name: '小明', exact: true, level: 1 }).waitFor()
   const saved = await savedData()
   const result = saved.reviews.find((r) => r.id === timed.id)
-  const forgot = timed.wordIds[firstIndex]
+  const enForgot = timed.wordIds[firstIndex]
+  const zhForgot = timed.wordIds[secondIndex]
   assert.ok(result.doneAt > 0)
-  assert.deepEqual(result, { ...timed, doneAt: result.doneAt, mode: 'meaning-to-word', forgot: [forgot] })
+  assert.equal(result.mode, 'meaning-to-word')
+  assert.deepEqual(result.forgot, [enForgot, zhForgot])
+  assert.deepEqual(result.results, {
+    'word-to-meaning': { forgot: [enForgot] },
+    'meaning-to-word': { forgot: [zhForgot] },
+  })
+  assert.equal(result.testedCount, 7)
+  assert.equal(result.testedWords.length, 7)
   assert.deepEqual(saved.reviews.filter((r) => r.id !== timed.id), seed.reviews.filter((r) => r.id !== timed.id))
   const key = `${timed.studentId}:${timed.wordbookId}`
-  assert.deepEqual(saved.progress, { ...seed.progress, [key]: { ...seed.progress[key], [forgot]: 'unmastered' } })
+  assert.deepEqual(saved.progress, { ...seed.progress, [key]: { ...seed.progress[key], [enForgot]: 'unmastered', [zhForgot]: 'unmastered' } })
 })

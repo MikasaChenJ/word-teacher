@@ -1,6 +1,8 @@
 // 抗遗忘：生成复习计划、调整安排、写入结果。纯函数。
-import type { AppData, LessonRecord, ReviewTask } from './types'
+import type { AppData, LessonRecord, ReviewDirectionResults, ReviewMode, ReviewTask } from './types'
 import type { Word } from '../lesson/types'
+
+export const REVIEW_MODES: readonly ReviewMode[] = ['word-to-meaning', 'meaning-to-word']
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -200,7 +202,28 @@ export function reviewWords(task: Pick<ReviewTask, 'wordIds'>, words: Word[]): W
   })
 }
 
-export type FinishReview = { taskId: string; mode: ReviewTask['mode']; forgotIds: string[]; testedIds?: string[]; pronunciationIds?: string[]; now: number }
+export type FinishReview = {
+  taskId: string
+  mode: ReviewTask['mode']
+  forgotIds: string[]
+  results?: ReviewDirectionResults
+  testedIds?: string[]
+  pronunciationIds?: string[]
+  now: number
+}
+
+/** 读取一次复习任务的分方向结果；兼容旧数据（无 results 时按 mode + forgot 回退）。 */
+export function reviewResultsOf(task: Pick<ReviewTask, 'mode' | 'forgot' | 'results'>): ReviewDirectionResults {
+  const out: ReviewDirectionResults = {}
+  if (task.results) {
+    for (const mode of REVIEW_MODES) {
+      if (task.results[mode]) out[mode] = { forgot: task.results[mode]!.forgot }
+    }
+    if (Object.keys(out).length > 0) return out
+  }
+  if (task.mode) out[task.mode] = { forgot: task.forgot }
+  return out
+}
 
 /** 做完一次复习：记结果；标「不会」的词改回「未掌握」，下节课学前检测排在最前。 */
 export function applyReviewResult(data: AppData, input: FinishReview): AppData {
@@ -212,7 +235,23 @@ export function applyReviewResult(data: AppData, input: FinishReview): AppData {
   const testedWords = input.testedIds && book ? reviewWords({ wordIds: [...requested] }, book.words)
     .map(({ id, word, meaning }) => ({ id, word, meaning })) : undefined
   const tested = testedWords ? new Set(testedWords.map(({ id }) => id)) : requested
-  const forgot = [...new Set(input.forgotIds)].filter((id) => tested.has(id))
+
+  let results: ReviewDirectionResults | undefined
+  if (input.results) {
+    const cleaned: ReviewDirectionResults = {}
+    for (const mode of REVIEW_MODES) {
+      const entry = input.results[mode]
+      if (entry) cleaned[mode] = { forgot: [...new Set(entry.forgot)].filter((id) => tested.has(id)) }
+    }
+    if (Object.keys(cleaned).length > 0) results = cleaned
+  }
+
+  const forgot = results
+    ? [...new Set(REVIEW_MODES.flatMap((mode) => results![mode]?.forgot ?? []))]
+    : [...new Set(input.forgotIds)].filter((id) => tested.has(id))
+  const completedModes = results ? REVIEW_MODES.filter((mode) => Boolean(results![mode])) : []
+  const mode: ReviewTask['mode'] = completedModes.length === 1 ? completedModes[0]! : (input.mode ?? completedModes[0] ?? null)
+
   const pronunciationIds = [...new Set(input.pronunciationIds ?? [])].filter((id) => tested.has(id))
   const key = `${task.studentId}:${task.wordbookId}`
   const progress = { ...(data.progress[key] ?? {}) }
@@ -220,7 +259,16 @@ export function applyReviewResult(data: AppData, input: FinishReview): AppData {
   return {
     ...data,
     progress: forgot.length > 0 ? { ...data.progress, [key]: progress } : data.progress,
-    reviews: data.reviews.map((t) => (t.id === task.id ? { ...t, doneAt: input.now, mode: input.mode, forgot, ...(input.testedIds ? { testedCount: tested.size } : {}), ...(testedWords ? { testedWords } : {}), ...(pronunciationIds.length ? { pronunciationIds } : {}) } : t)),
+    reviews: data.reviews.map((t) => (t.id === task.id ? {
+      ...t,
+      doneAt: input.now,
+      mode,
+      forgot,
+      ...(results ? { results } : {}),
+      ...(input.testedIds ? { testedCount: tested.size } : {}),
+      ...(testedWords ? { testedWords } : {}),
+      ...(pronunciationIds.length ? { pronunciationIds } : {}),
+    } : t)),
   }
 }
 

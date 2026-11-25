@@ -24,7 +24,7 @@ type Shared = {
 
 function ReportWords({ sections }: { sections: ReportSection['wordGroups'] }) {
   return sections?.map(({ label, words }, group) => (
-    <div className={`feedback-word-group${label === '遗忘的单词' ? ' is-forgotten' : ''}`} key={group}>
+    <div className={`feedback-word-group${label?.includes('遗忘的单词') ? ' is-forgotten' : ''}`} key={group}>
       {label && <h4>{label}<span className="num">{words.length} 词</span></h4>}
       <ul className="feedback-word-list" aria-label={label ?? '英中词表'}>
         {words.map(({ english, meaning }, row) => (

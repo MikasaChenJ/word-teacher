@@ -26,6 +26,13 @@ export const PROFILE_MAX = 40
 /** 看词选中文 / 看中文选词 */
 export type ReviewMode = 'word-to-meaning' | 'meaning-to-word'
 
+/** 单个复习方向（英转中或中转英）的作答结果 */
+export type ReviewDirectionResult = {
+  forgot: string[]
+}
+
+export type ReviewDirectionResults = Partial<Record<ReviewMode, ReviewDirectionResult>>
+
 /**
  * 一节课的一次抗遗忘复习，词条在安排时固定为本节课学过的全部词。
  * 结课时按计划批量生成，老师也可以补排或调整；复习可以提前或推后做。
@@ -46,8 +53,10 @@ export type ReviewTask = {
   /** 做完的时间，没做完是 null */
   doneAt: number | null
   mode: ReviewMode | null
-  /** 复习里标「不会」的词 */
+  /** 复习里标「不会」的词（双方向都测时为两个方向遗忘词的并集） */
   forgot: string[]
+  /** 按方向分别记录的复习结果；旧数据没有 */
+  results?: ReviewDirectionResults
   testedCount?: number
   testedWords?: Pick<Word, 'id' | 'word' | 'meaning'>[]
   pronunciationIds?: string[]

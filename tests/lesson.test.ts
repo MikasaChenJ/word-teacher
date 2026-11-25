@@ -187,12 +187,12 @@ describe('快乐消词', () => {
 })
 
 describe('学前 / 学后', () => {
-  it('自动选择只作用于当前页，凑满 5 个不会', () => {
+  it('自动选择作用于全部待检词，保留前 5 个不会并按顺序补满 5 个', () => {
     let s = start(40)
-    s = run(s, { type: 'pretest-mark', index: 0, known: true }, { type: 'pretest-auto' })
-    expect(s.pretestMarks.slice(0, 7)).toEqual([true, false, false, false, false, false, null])
-    s = run(s, { type: 'pretest-page', page: 1 }, { type: 'pretest-auto' })
-    expect(s.pretestMarks.slice(30, 36)).toEqual([false, false, false, false, false, null])
+    s = run(s, { type: 'pretest-mark', index: 0, known: true }, { type: 'pretest-mark', index: 35, known: false }, { type: 'pretest-auto' })
+    expect(s.pretestMarks.slice(0, 6)).toEqual([true, false, false, false, false, null])
+    expect(s.pretestMarks[35]).toBe(false)
+    expect(s.pretestMarks.filter((m) => m === false)).toHaveLength(5)
   })
   it('学后检测全部标完才能提交', () => {
     const { s } = walk(3)

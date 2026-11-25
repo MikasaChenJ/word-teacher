@@ -1,6 +1,6 @@
 import { formatDateTime } from './format'
 import { statusesOf, wordbookProgress } from './progress'
-import { localDate } from './review'
+import { localDate, REVIEW_MODES, reviewResultsOf } from './review'
 import type { AppData, LessonRecord, ReviewTask, Student, Word } from './types'
 
 export type ReportWord = { english: string; meaning: string }
@@ -96,17 +96,38 @@ export function reviewReport(data: AppData, student: Student, from: string, to: 
     const origin = lesson ? `原课 ${localDate(lesson.startedAt)} · ${formatDateTime(lesson.startedAt).split(' ')[1]}` : '原课记录缺失'
     const scheduled = new Set(task.wordIds)
     const count = task.testedWords?.length ?? task.testedCount ?? scheduled.size
+    const dirResults = reviewResultsOf(task)
+    const testedModes = REVIEW_MODES.filter((dir) => Boolean(dirResults[dir]))
     const forgot = new Set(task.forgot.filter((id) => scheduled.has(id)))
     reviewed += count
     forgotten += forgot.size
     const date = localDate(task.doneAt!)
-    const mode = task.mode ? modeLabels[task.mode] : '复习方向未记录'
-    modes.add(mode)
+    const modeText = testedModes.length > 0
+      ? testedModes.map((dir) => modeLabels[dir]).join(' + ')
+      : '复习方向未记录'
+    if (testedModes.length > 0) {
+      for (const dir of testedModes) modes.add(modeLabels[dir])
+    } else {
+      modes.add('复习方向未记录')
+    }
+    const detailLines = [`${origin} · 第 ${task.n} 次 · ${modeText}`]
+    const wordGroups: NonNullable<ReportSection['wordGroups']> = []
+    if (testedModes.length > 1) {
+      for (const dir of testedModes) {
+        const dirForgot = (dirResults[dir]?.forgot ?? []).filter((id) => scheduled.has(id))
+        detailLines.push(`${modeLabels[dir]}：正确 ${count - dirForgot.length} · 遗忘 ${dirForgot.length}`)
+        if (dirForgot.length) {
+          wordGroups.push({ label: `${modeLabels[dir]} · 遗忘的单词`, words: reportWords(task, dirForgot) })
+        }
+      }
+    } else if (forgot.size) {
+      wordGroups.push({ label: '遗忘的单词', words: reportWords(task, [...forgot]) })
+    }
     sections.push({
       title: `${date} · 复习 ${count} · 正确 ${count - forgot.size} · 遗忘 ${forgot.size}`,
-      review: { date, context: `${origin} · 第 ${task.n} 次 · ${mode}`, total: count, correct: count - forgot.size, forgotten: forgot.size },
-      lines: [`${origin} · 第 ${task.n} 次 · ${mode}`],
-      wordGroups: forgot.size ? [{ label: '遗忘的单词', words: reportWords(task, [...forgot]) }] : [],
+      review: { date, context: `${origin} · 第 ${task.n} 次 · ${modeText}`, total: count, correct: count - forgot.size, forgotten: forgot.size },
+      lines: detailLines,
+      wordGroups,
     })
     const marked = reportWords(task, task.pronunciationIds ?? [])
     if (marked.length) {

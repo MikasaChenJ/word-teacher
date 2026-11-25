@@ -139,7 +139,12 @@ await page.waitForTimeout(300)
 const warm = await lastSound()
 check('发音·已缓存的词：点击后 80ms 内播放真人发音', warm && warm.kind === 'buffer' && warm.ms < 80, JSON.stringify(warm))
 
-// ---------- 学前检测：前 7 个不会，第 8 个会 ----------
+// ---------- 学前检测：无限下拉（无翻页器），前 7 个不会，第 8 个会 ----------
+check('学前检测：没有翻页器，默认加载前 30 词', (await page.locator('.pager').count()) === 0 && (await page.locator('.row').count()) === 30)
+await page.locator('.stage-body').evaluate((el) => { el.scrollTop = el.scrollHeight })
+await page.waitForFunction(() => document.querySelectorAll('.row').length > 30)
+check('学前检测：下拉自动加载更多单词', (await page.locator('.row').count()) === demo.words.length)
+await page.locator('.stage-body').evaluate((el) => { el.scrollTop = 0 })
 const bad = page.locator('.circle-btn.bad')
 for (let i = 0; i < 7; i++) await bad.nth(i).click()
 await page.locator('.circle-btn.ok').nth(7).click()

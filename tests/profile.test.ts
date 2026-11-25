@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dataReducer, emptyData } from '../src/data/actions'
+import { reviewReport } from '../src/data/reports'
+import { localDate } from '../src/data/review'
 import { parseExport, validateAppData } from '../src/data/schema'
 import { COMMENT_MAX, PROFILE_MAX, type AppData } from '../src/data/types'
 import { finishLesson, makeWords, startLesson } from './helpers'
@@ -106,5 +108,42 @@ describe('学生资料、课程点评、复习反馈的写入', () => {
   it('删除学生时一并删掉他的复习反馈', () => {
     const d = dataReducer(sample(), { type: 'save-feedback', ...feedback, now: 9 })
     expect(dataReducer(d, { type: 'delete-student', id: 'S1' }).feedbacks).toEqual([])
+  })
+
+  it('双方向复习反馈：总览按词数去重，明细分别展示英转中和中转英遗忘词', () => {
+    let d = sample()
+    const lessonId = d.history[0]!.id
+    d = dataReducer(d, { type: 'schedule-review', lessonId, dueOn: '2026-11-20', dueTime: '18:00' })
+    const taskId = d.reviews[0]!.id
+    const doneAt = new Date(2026, 10, 20, 18, 30).getTime()
+    const today = localDate(doneAt)
+    d = dataReducer(d, {
+      type: 'finish-review',
+      taskId,
+      mode: 'meaning-to-word',
+      forgotIds: ['w0|', 'w1|'],
+      results: {
+        'word-to-meaning': { forgot: ['w0|'] },
+        'meaning-to-word': { forgot: ['w0|', 'w1|'] },
+      },
+      testedIds: ['w0|', 'w1|', 'w2|'],
+      now: doneAt,
+    })
+    const report = reviewReport(d, d.students[0]!, today, today)
+    // 总览按词数去重：3 词，遗忘 2（w0、w1），正确 1（w2）
+    expect(report.stats).toEqual([
+      { label: '本次复习', count: 3 },
+      { label: '正确', count: 1 },
+      { label: '遗忘', count: 2 },
+    ])
+    expect(report.sections[0]?.lines).toEqual([
+      expect.stringContaining('看英文说中文 + 看中文说英文'),
+      '看英文说中文：正确 2 · 遗忘 1',
+      '看中文说英文：正确 1 · 遗忘 2',
+    ])
+    expect(report.sections[0]?.wordGroups?.map((g) => [g.label, g.words.length])).toEqual([
+      ['看英文说中文 · 遗忘的单词', 1],
+      ['看中文说英文 · 遗忘的单词', 2],
+    ])
   })
 })

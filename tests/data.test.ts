@@ -424,6 +424,41 @@ describe('抗遗忘', () => {
     expect(calm.progress).toBe(data.progress)
   })
 
+  it('双方向抗遗忘：分别记录英转中与中转英，顶层遗忘取并集并回退未掌握，校验通过且兼容旧数据', () => {
+    const d = withStudent()
+    const lesson = lessonOf(d)
+    const data = dataReducer(d, { type: 'finish-lesson', lesson })
+    const id = data.reviews[0]!.id
+    const done = dataReducer(data, {
+      type: 'finish-review',
+      taskId: id,
+      mode: 'meaning-to-word',
+      forgotIds: ['w0|', 'w1|'],
+      results: {
+        'word-to-meaning': { forgot: ['w0|', 'w0|', 'not-in-task'] },
+        'meaning-to-word': { forgot: ['w1|'] },
+      },
+      testedIds: ['w0|', 'w1|', 'w2|'],
+      now: 99,
+    })
+    expect(done.reviews[0]).toMatchObject({
+      doneAt: 99,
+      mode: 'meaning-to-word',
+      forgot: ['w0|', 'w1|'],
+      results: {
+        'word-to-meaning': { forgot: ['w0|'] },
+        'meaning-to-word': { forgot: ['w1|'] },
+      },
+    })
+    expect(statusesOf(done, 'S1', 'B1')['w0|']).toBe('unmastered')
+    expect(statusesOf(done, 'S1', 'B1')['w1|']).toBe('unmastered')
+    expect(statusesOf(done, 'S1', 'B1')['w2|']).toBe('unmastered')
+    expect(parseData(JSON.stringify(done))).toEqual(done)
+    // 坏格式被拒绝
+    expect(parseData(JSON.stringify({ ...done, reviews: [{ ...done.reviews[0]!, results: { bad: { forgot: [] } } }] }))).toBeNull()
+    expect(parseData(JSON.stringify({ ...done, reviews: [{ ...done.reviews[0]!, results: { 'word-to-meaning': { forgot: ['not-in-task'] } } }] }))).toBeNull()
+  })
+
   it('删除学生一起删掉他的复习任务；词库里没有的词跳过', () => {
     const d = withStudent()
     const data = dataReducer(d, { type: 'finish-lesson', lesson: lessonOf(d) })
