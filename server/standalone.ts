@@ -3,6 +3,7 @@
 import { createServer, type Server } from 'node:http'
 import { APP_SIGNATURE, createApiHandler } from './api.ts'
 import { createDataStore, DEFAULT_DATA_DIR } from './data-store.ts'
+import { createDictStore, type DictStoreOptions } from './dict-store.ts'
 import { createLogger, type Logger } from './log.ts'
 import { openBrowser } from './open-browser.ts'
 import { serveStatic } from './static.ts'
@@ -30,12 +31,15 @@ export type AppServerOptions = {
   port: number
   dataDir?: string
   audioDir?: string
+  dictDir?: string
   fetchAudio?: VoiceStoreOptions['fetchAudio']
+  fetchDict?: DictStoreOptions['fetchDict']
 }
 
-export function createAppServer({ distDir, port, dataDir, audioDir, fetchAudio }: AppServerOptions): Server {
+export function createAppServer({ distDir, port, dataDir, audioDir, dictDir, fetchAudio, fetchDict }: AppServerOptions): Server {
   const handler = createApiHandler({
     voice: createVoiceStore({ dir: audioDir, fetchAudio }),
+    dict: createDictStore({ dir: dictDir, fetchDict }),
     data: createDataStore({ dir: dataDir }),
     port,
   })
@@ -104,7 +108,7 @@ export async function start(env: Record<string, string | undefined>, logger?: Lo
     return { ...none, code: 1 }
   }
 
-  const server = createAppServer({ distDir, port, dataDir, audioDir: env.WT_AUDIO_DIR })
+  const server = createAppServer({ distDir, port, dataDir, audioDir: env.WT_AUDIO_DIR, dictDir: env.WT_DICT_DIR })
   try {
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)

@@ -9,6 +9,7 @@ import { emptyData } from '../src/data/actions'
 import { makeExport } from '../src/data/schema'
 import { createApiHandler, isAllowedHost } from './api.ts'
 import { createDataStore } from './data-store.ts'
+import { createDictStore } from './dict-store.ts'
 import { createVoiceStore } from './voice-store.ts'
 
 let root: string
@@ -17,12 +18,13 @@ let port: number
 
 async function start(maxBodyBytes?: number) {
   const voice = createVoiceStore({ dir: join(root, 'audio'), fetchAudio: async () => Buffer.alloc(2000, 7) })
+  const dict = createDictStore({ dir: join(root, 'dict'), fetchDict: async (w) => ({ word: w, trs: [{ pos: 'n.', tran: '释义' }] }) })
   const data = createDataStore({ dir: join(root, 'data') })
   // 先监听拿到随机端口，再创建 handler（Host 检查需要知道端口）
   server = http.createServer()
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   port = (server.address() as AddressInfo).port
-  const handler = createApiHandler({ voice, data, port, maxBodyBytes })
+  const handler = createApiHandler({ voice, dict, data, port, maxBodyBytes })
   server.on('request', (req, res) => {
     handler(req, res).then((handled) => {
       if (!handled) {
@@ -79,6 +81,13 @@ describe('基本', () => {
   it('响应里没有任何跨站许可头', async () => {
     const r = await call('GET', '/api/ping', { headers: { Origin: 'https://evil.example' } })
     expect(r.headers['access-control-allow-origin']).toBeUndefined()
+  })
+
+  it('词典接口返回有道结构化释义，非法词返回 502', async () => {
+    const ok = await call('GET', '/api/dict?w=rough')
+    expect(ok.status).toBe(200)
+    expect(ok.json()).toEqual({ entry: { word: 'rough', trs: [{ pos: 'n.', tran: '释义' }] } })
+    expect((await call('GET', '/api/dict?w=')).status).toBe(502)
   })
 })
 

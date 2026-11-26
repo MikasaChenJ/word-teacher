@@ -204,8 +204,42 @@ check('笔记存进了数据文件（跟着学生和词）', noteKey && Object.v
 // 快速输入后立刻关闭，也要保存
 await page.locator('.row-note-btn').nth(1).click()
 await noteSheet.locator('textarea').fill('第二个词的笔记')
-await noteSheet.getByRole('button', { name: '关闭笔记' }).click()
+await page.locator('.note-sheet').getByRole('button', { name: '关闭笔记' }).click()
 check('输入后马上关闭也不丢', Object.keys((await dataSettled()).notes[noteKey]).length === 2)
+
+// ---------- 有道详细释义：点书本图标查词、一键导入到笔记、双标签切换 ----------
+await page.route('**/api/dict?*', (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({
+    entry: {
+      word: 'bring about',
+      usPhone: 'brɪŋ əˈbaʊt',
+      trs: [{ pos: 'v.', tran: '引起，导致，带来' }],
+      phrases: [{ headword: 'bring about change', tran: '带来变化' }],
+      examples: [{ en: 'What can bring about a war?', zh: '什么可能引起战争呢？' }],
+    },
+  }),
+}))
+check('本组复习：每行末尾有详细释义按钮', (await page.locator('.row-dict-btn').count()) === 5)
+await page.locator('.row-dict-btn').nth(2).click()
+const dictSheet = page.getByRole('dialog', { name: /的详细释义$/ })
+await dictSheet.getByText('引起，导致，带来').waitFor()
+check('点详细释义弹出面板并展示有道释义、短语和例句',
+  (await dictSheet.getByText('bring about change').count()) === 1 &&
+  (await dictSheet.getByText('What can bring about a war?').count()) === 1)
+await dictSheet.getByRole('checkbox').first().check()
+await dictSheet.getByRole('button', { name: '导入到笔记', exact: true }).click()
+await dictSheet.getByText('已导入 1 条到笔记').waitFor()
+check('导入后停留在详细释义页并显示已导入，且已落盘',
+  (await dictSheet.getByRole('tab', { name: '详细释义' }).getAttribute('aria-selected')) === 'true' &&
+  Object.keys((await dataSettled()).notes[noteKey]).length === 3)
+await dictSheet.getByRole('tab', { name: '笔记' }).click()
+const switchedNote = page.getByRole('dialog', { name: /的笔记$/ })
+check('点顶部「笔记」快速切换到笔记页并看到刚导入的释义',
+  (await switchedNote.locator('textarea').inputValue()).includes('v. 引起，导致，带来'))
+await switchedNote.getByRole('button', { name: '关闭笔记' }).click()
+await page.unroute('**/api/dict?*')
 
 await primary().click()
 check('本组复习 → 听音识词', (await stage()) === '听音识词')
@@ -490,7 +524,7 @@ const pdfBytes = readFileSync(await two.path())
 check('选一个版本：直接下载 PDF，文件名「学生名-日期-中填英.pdf」', /^测试学生-\d{4}-\d{2}-\d{2}-中填英\.pdf$/.test(two.suggestedFilename()) && pdfBytes.subarray(0, 5).toString() === '%PDF-', two.suggestedFilename())
 check('导出后窗口里提示已导出', (await exp.getByText(/已导出：/).count()) === 1)
 await exp.getByRole('button', { name: '关闭' }).click()
-check('学生页有「笔记」列表，点一条能打开面板', (await page.locator('.note-list li').count()) === 2)
+check('学生页有「笔记」列表，点一条能打开面板', (await page.locator('.note-list li').count()) === 3)
 await page.locator('.note-list button').first().click()
 check('从笔记列表打开面板，内容是已写的笔记', (await page.getByRole('dialog', { name: /的笔记$/ }).locator('textarea').inputValue()).startsWith('常和 of 连用'))
 await page.getByRole('dialog', { name: /的笔记$/ }).getByRole('button', { name: '关闭笔记' }).click()

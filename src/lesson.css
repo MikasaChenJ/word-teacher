@@ -220,32 +220,62 @@
   .stage-review .row-main { padding-left: .5rem; column-gap: .45rem; }
   .stage-review .row-actions { gap: .35rem; }
   .stage-review .circle-btn { width: 2.7rem; height: 2.7rem; }
-  .stage-review .row-note-btn { margin-left: .13rem; width: 2.45rem; }
+  .stage-review :is(.row-note-btn, .row-dict-btn) { margin-left: .13rem; width: 2.45rem; }
   .stage-review .stage-footer-info { flex-basis: 100%; justify-content: center; }
   .stage-review .stage-footer { gap: .38rem .45rem; padding-inline: .65rem; }
   .stage-review :is(.tool-pill, .btn-pill) { padding-inline: .7rem; }
 }
 
-/* ---- 单词笔记按钮（词行末尾的小图标） ---- */
-.row-note-btn { position: relative; flex: none; width: 2.8rem; height: 2.8rem; margin-left: .5rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); cursor: pointer; opacity: .75; transition: background-color .15s, opacity .15s; }
-.row-note-btn .ico { width: 1.35rem; height: 1.35rem; }
-.row-note-btn:hover { background: var(--mint-soft); opacity: 1; }
+/* ---- 单词详细释义与笔记按钮（词行末尾的小图标） ---- */
+.row-note-btn, .row-dict-btn { position: relative; flex: none; width: 2.8rem; height: 2.8rem; margin-left: .35rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); cursor: pointer; opacity: .75; transition: background-color .15s, opacity .15s; }
+.row-note-btn .ico, .row-dict-btn .ico { width: 1.35rem; height: 1.35rem; }
+.row-note-btn:hover, .row-dict-btn:hover { background: var(--mint-soft); opacity: 1; }
 .row-note-btn.has-note { color: var(--green-deep); opacity: 1; }
 .row-note-btn.has-note::after { content: ''; position: absolute; top: .45rem; right: .45rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--amber); }
-.row.is-selected .row-note-btn { color: rgba(255, 255, 255, .9); }
-.row.is-selected .row-note-btn:hover { background: rgba(255, 255, 255, .2); }
+.row.is-selected :is(.row-note-btn, .row-dict-btn) { color: rgba(255, 255, 255, .9); }
+.row.is-selected :is(.row-note-btn, .row-dict-btn):hover { background: rgba(255, 255, 255, .2); }
 
-/* ---- 笔记面板：从右边滑出 ---- */
-.note-sheet { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(28rem, 92vw); display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; padding: 1.4rem 1.4rem 1.2rem; background: #fff; box-shadow: -.6rem 0 2rem rgba(15, 60, 45, .18); animation: sheet-in .18s ease-out; font-size: 1.05rem; }
+/* ---- 笔记 / 详细释义面板：从右边滑出 ---- */
+.note-sheet { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(30rem, 92vw); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: .85rem; padding: 1.4rem 1.4rem 1.2rem; background: #fff; box-shadow: -.6rem 0 2rem rgba(15, 60, 45, .18); animation: sheet-in .18s ease-out; font-size: 1.05rem; }
 @keyframes sheet-in { from { transform: translateX(2rem); opacity: 0; } to { transform: none; opacity: 1; } }
 .note-sheet header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.note-sheet header div { display: grid; gap: .15rem; min-width: 0; }
+.note-sheet header > div { display: grid; gap: .15rem; min-width: 0; }
+.sheet-word-row { display: flex; align-items: center; gap: .45rem; }
 .note-sheet header b { font-size: 1.7rem; font-weight: 650; overflow-wrap: anywhere; }
 .note-sheet header span { color: var(--green-deep); font-weight: 600; }
+.sheet-voice-btn { width: 2.2rem; height: 2.2rem; color: var(--green); }
+.sheet-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; padding: .28rem; border-radius: .9rem; background: var(--mint-soft); }
+.sheet-tab { position: relative; height: 2.45rem; border: 0; border-radius: .7rem; background: transparent; color: var(--ink-2); font-size: .98rem; font-weight: 700; cursor: pointer; transition: background-color .14s, color .14s; }
+.sheet-tab:hover:not(.is-active) { color: var(--green-deep); }
+.sheet-tab.is-active { background: #fff; color: var(--green-deep); box-shadow: 0 .12rem .35rem rgba(15, 110, 82, .12); }
+.sheet-tab.has-dot::after { content: ''; position: absolute; top: .5rem; right: .65rem; width: .45rem; height: .45rem; border-radius: 50%; background: var(--amber); }
 .note-sheet textarea { width: 100%; resize: none; padding: .9rem 1rem; border: .12rem solid #cfe6dd; border-radius: 1rem; background: #fbfefd; font: inherit; line-height: 1.6; color: var(--ink); }
 .note-sheet textarea:focus { outline: none; border-color: var(--green); background: #fff; }
-.note-sheet footer { display: flex; justify-content: space-between; color: var(--ink-3); font-size: .92rem; }
-.note-sheet footer .is-saved { color: var(--green-deep); }
+.note-sheet footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: var(--ink-3); font-size: .92rem; }
+.note-sheet footer .is-saved { color: var(--green-deep); font-weight: 600; }
+
+.dict-body { overflow-y: auto; display: flex; flex-direction: column; gap: .95rem; padding-right: .2rem; scrollbar-width: thin; scrollbar-color: rgba(15, 139, 106, .3) transparent; }
+.dict-status { padding: 1.6rem .8rem; text-align: center; color: var(--ink-3); display: grid; justify-items: center; gap: .8rem; }
+.dict-status.is-error { color: var(--red); }
+.dict-retry { height: 2.5rem; padding: 0 1.1rem; font-size: .95rem; }
+.dict-phones { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .95rem; color: var(--ink-2); }
+.dict-group { display: grid; gap: .45rem; }
+.dict-group h3 { font-size: .88rem; font-weight: 700; color: var(--ink-3); letter-spacing: .04em; }
+.dict-group ul { display: grid; gap: .45rem; }
+.dict-item { display: flex; align-items: flex-start; gap: .5rem; padding: .55rem .65rem; border: .1rem solid #dceee7; border-radius: .85rem; background: #fbfefd; transition: border-color .12s, background-color .12s; }
+.dict-item.is-checked { border-color: var(--green); background: #f2fbf7; }
+.dict-item.is-imported { background: #f6fbf9; }
+.dict-item-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: .55rem; cursor: pointer; }
+.dict-item-main input { margin-top: .28rem; flex: none; width: 1.05rem; height: 1.05rem; accent-color: var(--green); cursor: pointer; }
+.dict-item-text { min-width: 0; display: flex; flex-direction: column; gap: .15rem; font-size: .96rem; line-height: 1.48; color: var(--ink); overflow-wrap: anywhere; }
+.dict-item-text b { font-weight: 500; }
+.dict-pos { display: inline-block; align-self: flex-start; padding: .04rem .42rem; border-radius: .4rem; background: var(--mint-soft); color: var(--green-deep); font-size: .82rem; font-weight: 700; }
+.dict-sub { font-size: .9rem; color: var(--ink-2); }
+.dict-add-btn { flex: none; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--mint-soft); color: var(--green-deep); cursor: pointer; transition: background-color .12s; }
+.dict-add-btn:hover:not(:disabled) { background: var(--mint); }
+.dict-add-btn .ico { width: 1.15rem; height: 1.15rem; }
+.dict-add-btn.is-done { background: #e6f6ef; color: var(--green); cursor: default; }
+.dict-footer .dict-import-btn { height: 2.55rem; padding: 0 1.15rem; font-size: .96rem; }
 
 .review-pronunciation[aria-pressed="true"],
 .row.is-selected .review-pronunciation[aria-pressed="true"] { color: #a8660d; opacity: 1; }

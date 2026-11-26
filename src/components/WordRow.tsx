@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Check, NotebookPen, X } from 'lucide-react'
+import { BookOpen, Check, NotebookPen, X } from 'lucide-react'
 import { useNotes } from '../notes/NotesContext'
 import type { Word } from '../lesson/types'
 import type { CardVisibility } from '../lesson/visibility'
@@ -70,9 +70,14 @@ export function WordRow({
       )}
       {action}
       {noteable && notes && (
-        <button type="button" className={`row-note-btn ${hasNote ? 'has-note' : ''}`} aria-label={hasNote ? '查看或修改笔记' : '写笔记'} title={hasNote ? '笔记' : '写笔记'} onClick={() => notes.open(word)}>
-          <NotebookPen className="ico" strokeWidth={2.2} />
-        </button>
+        <>
+          <button type="button" className="row-dict-btn" aria-label="详细释义" title="有道详细释义" onClick={() => notes.open(word, 'dict')}>
+            <BookOpen className="ico" strokeWidth={2.2} />
+          </button>
+          <button type="button" className={`row-note-btn ${hasNote ? 'has-note' : ''}`} aria-label={hasNote ? '查看或修改笔记' : '写笔记'} title={hasNote ? '笔记' : '写笔记'} onClick={() => notes.open(word, 'note')}>
+            <NotebookPen className="ico" strokeWidth={2.2} />
+          </button>
+        </>
       )}
     </div>
   )

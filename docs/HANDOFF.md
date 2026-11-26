@@ -1,6 +1,6 @@
 # WordClass — developer handoff
 
-> Updated 2026-11-25. Start with the [Chinese project overview](../README.md) for the user workflow and stack. This document contains the developer handoff and implementation details.
+> Updated 2026-11-26. Start with the [Chinese project overview](../README.md) for the user workflow and stack. This document contains the developer handoff and implementation details.
 > The UI text is Chinese. Words in quotes below ("会/不会", "掌握/未掌握", …) are the Chinese labels the user sees.
 
 ## 1. What this is
@@ -270,7 +270,7 @@ AppData {
 
 **Why a server**: Youdao has no cache headers (section 7) and the data now lives in a file. In dev it is Vite middleware (`api-plugin.ts`); packaged, it is the standalone `server.mjs` (`standalone.ts`); both share `api.ts`.
 
-**API** (all under `/api/`): `GET ping` → `{ app: 'word-teacher', port }` (is this our server?); `GET data` → `{ exists, data, revision, notice, info }`; `POST data/action` (one `DataAction`), `POST data/replace` (import/migration), `POST data/check-import`; `GET voice`, `GET voice/stats`, `POST voice/clear`.
+**API** (all under `/api/`): `GET ping` → `{ app: 'word-teacher', port }` (is this our server?); `GET data` → `{ exists, data, revision, notice, info }`; `POST data/action` (one `DataAction`), `POST data/replace` (import/migration), `POST data/check-import`; `GET voice`, `GET voice/stats`, `POST voice/clear`; `GET dict?w=<word>` (Youdao dictionary proxy + disk cache in `~/.word-teacher/dict/`, isolated via `WT_DICT_DIR` in tests).
 
 **Data file** (`server/data-store.ts`)
 - All reads/writes go through **one serial queue**.
@@ -321,9 +321,10 @@ After the post-test summary, "返回继续学习" (`continue-lesson`) folds the 
 - `finish-review` stores completion time, direction (`mode`), per-direction forgotten lists in optional `results` (`{ 'word-to-meaning'?: { forgot }, 'meaning-to-word'?: { forgot } }`), union `forgot` IDs across tested directions, pronunciation IDs, and the tested words with their displayed English and Chinese. Forgotten words in any direction return to `unmastered` for the next pre-test. Older tasks without `results` fall back to `mode` + `forgot`.
 - The review agenda and the student schedule both offer 「查看单词」 for completed tasks. This opens the saved review as a read-only word list with playback and result markers (showing both `英→中` and `中→英` outcomes when both directions were tested). Leaving an in-progress review before submission does not save the draft.
 
-### 11.3 Word notes
+### 11.3 Word notes & Youdao dictionary lookup
 - Notes belong to **student + word book + word** (`AppData.notes`), not to a lesson: write once, shown in every later lesson and export. Max 2000 chars (`NOTE_MAX`); empty text deletes (`set-note`). Deleting a student deletes their notes; deleting a word book keeps them. Old data files without `notes` load as empty.
-- UI: `notes/NotesContext.tsx` (`NotesProvider` + `useNotes`): a sheet slides in from the right, autosaves after 500 ms, and saves immediately on close/unmount. `WordRow` shows the icon only with `noteable` (memorize, review, listening, post-test, anti-forgetting review; **not** the eliminate game or pre-test, where the teacher's hand must stay put). The student page lists all notes.
+- UI: `notes/NotesContext.tsx` (`NotesProvider` + `useNotes`): a slide-in right sheet with a top two-tab switcher (`详细释义` | `笔记`). `WordRow` shows both the dictionary button (`.row-dict-btn`, `BookOpen`) and the note button (`.row-note-btn`, `NotebookPen`) when `noteable` is true (memorize, review, listening, post-test, anti-forgetting review; **not** the eliminate game or pre-test, where the teacher's hand must stay put).
+- In the `详细释义` tab, `src/dict/client.ts` queries `GET /api/dict?w=<word>` (`server/dict-store.ts` fetches Youdao `jsonapi_s`, extracts phonetic, per-POS senses, related words / part-of-speech derivatives from `rel_word`, inflected word forms, up to 4 phrases, and up to 2 bilingual examples, and caches versioned compact JSON in `~/.word-teacher/dict/`). Teachers can check multiple items or click `+` on a single item to append formatted lines to the student's note (`appendToNote` deduplicates existing lines and enforces `NOTE_MAX`), staying on the dictionary tab with an "已导入" status while allowing one-click switching to the `笔记` tab (switching flushes pending note edits immediately). The student page lists all notes.
 
 ### 11.4 PDF worksheet export
 - Each lesson record has "导出练习单" (`ExportDialog`). Five templates (fill-in Chinese→English, English→Chinese, English + phonetic, bilingual, English + teacher notes), scope (all studied words / only unmastered), optional answer page for fill-in templates. One template → one PDF; several → one zip (`fflate`). File name `student-date-template.pdf` (Windows-illegal characters replaced by `_`). Content in `src/export/sheets.ts` (pure), PDF in `src/export/pdf.ts` (`pdf-lib` + `@pdf-lib/fontkit`, generated in the browser, lazy-loaded).

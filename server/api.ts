@@ -4,6 +4,7 @@ import { describeData, parseExport, validateAppData } from '../src/data/schema'
 import type { DataAction } from '../src/data/actions'
 import { isValidReviewPlan } from '../src/data/review'
 import { InvalidDataError, type DataStore } from './data-store.ts'
+import type { DictStore } from './dict-store.ts'
 import type { VoiceStore } from './voice-store.ts'
 
 export const APP_SIGNATURE = 'word-teacher'
@@ -11,6 +12,7 @@ export const DEFAULT_MAX_BODY = 25 * 1024 * 1024
 
 export type ApiDeps = {
   voice: VoiceStore
+  dict?: DictStore
   data: DataStore
   /** 服务监听的端口，用来检查请求的 Host */
   port: number
@@ -102,6 +104,15 @@ export function createApiHandler(deps: ApiDeps) {
         case 'POST /api/voice/clear':
           send(res, 200, await deps.voice.clear())
           return true
+
+        case 'GET /api/dict': {
+          if (!deps.dict) throw new HttpError(404, '未启用词典查询')
+          const entry = await deps.dict.get(url.searchParams.get('w') ?? '').catch((e: unknown) => {
+            throw new HttpError(502, e instanceof Error ? e.message : '有道词典查询失败')
+          })
+          send(res, 200, { entry })
+          return true
+        }
 
         case 'GET /api/data': {
           const [loaded, info] = await Promise.all([deps.data.load(), deps.data.info()])
