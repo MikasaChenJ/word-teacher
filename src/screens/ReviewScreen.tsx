@@ -7,6 +7,7 @@ import { WordRow } from '../components/WordRow'
 import type { AppData, ReviewDirectionResults, ReviewMode, ReviewTask } from '../data/types'
 import type { DataAction } from '../data/actions'
 import { localDate, REVIEW_MODES, reviewResultsOf, reviewWords, shortDate } from '../data/review'
+import { loadReviewDraft, saveReviewDraft } from '../data/review-draft'
 import { displayOrder } from '../lesson/shuffle'
 import { undoShortcut } from '../lib/platform'
 import { isBlankClick } from '../lib/blank-click'
@@ -41,17 +42,44 @@ export function ReviewScreen({ data, task, dispatch, onExit, onFinish }: Props) 
       ...byId.get(id), ...preserved.get(id),
     }))
   }, [book, completed, testedWords, wordIds])
-  const [mode, setMode] = useState<ReviewMode>('word-to-meaning')
+  const [initialDraft] = useState(() => (completed ? null : loadReviewDraft(task.id)))
+  const [mode, setMode] = useState<ReviewMode>(() => initialDraft?.mode ?? 'word-to-meaning')
   const [seed, setSeed] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
   const [{ current, past }, setAnswers] = useState<{ current: Answers; past: Answers[] }>(() => ({
-    current: { marksByMode: { 'word-to-meaning': {}, 'meaning-to-word': {} }, pronunciation: new Set() },
+    current: initialDraft
+      ? { marksByMode: initialDraft.marksByMode, pronunciation: new Set(initialDraft.pronunciation) }
+      : { marksByMode: { 'word-to-meaning': {}, 'meaning-to-word': {} }, pronunciation: new Set() },
     past: [],
   }))
   const { marksByMode, pronunciation } = current
   const marks = marksByMode[mode]
   const [saving, setSaving] = useState(false)
   const [showPhonetic, setShowPhonetic] = useState(false)
+  const hasDraftMarks = Object.keys(marksByMode['word-to-meaning']).length > 0
+    || Object.keys(marksByMode['meaning-to-word']).length > 0
+    || pronunciation.size > 0
+
+  // 未提交的抗遗忘复习自动暂存草稿到浏览器本地，防止刷新或误返回丢失
+  useEffect(() => {
+    if (completed) return
+    if (hasDraftMarks) {
+      saveReviewDraft(task.id, { version: 1, mode, marksByMode, pronunciation: [...pronunciation] })
+    } else {
+      saveReviewDraft(task.id, null)
+    }
+  }, [completed, hasDraftMarks, marksByMode, mode, pronunciation, task.id])
+
+  // 有未提交标记时关闭标签页前给出浏览器的确认提示
+  useEffect(() => {
+    if (completed || saving || !hasDraftMarks) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [completed, hasDraftMarks, saving])
   const reviewingResult = completed && !saving
   const forgotten = useMemo(() => new Set(task.forgot), [task.forgot])
   const savedResults = useMemo(() => reviewResultsOf(task), [task])
@@ -148,8 +176,10 @@ export function ReviewScreen({ data, task, dispatch, onExit, onFinish }: Props) 
       pronunciationIds: [...pronunciation],
       now,
     })
-    if (saved) onFinish(localDate(now))
-    else setSaving(false)
+    if (saved) {
+      saveReviewDraft(task.id, null)
+      onFinish(localDate(now))
+    } else setSaving(false)
   }
 
   function hideAnswer() {
@@ -239,6 +269,14 @@ export function ReviewScreen({ data, task, dispatch, onExit, onFinish }: Props) 
                           ...answers,
                           marksByMode: { ...answers.marksByMode, [mode]: { ...answers.marksByMode[mode], [word.id]: known } },
                         })
+                        // 标完当前词后，让屏幕上的下一个词保持在可视范围内
+                        const pos = order.indexOf(index)
+                        const nextWordIndex = pos >= 0 ? order[pos + 1] : undefined
+                        if (nextWordIndex !== undefined) {
+                          requestAnimationFrame(() => {
+                            document.querySelector(`[data-row="${nextWordIndex + 1}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                          })
+                        }
                       }}
                     />
                   )

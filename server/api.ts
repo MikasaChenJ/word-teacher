@@ -19,7 +19,7 @@ export type ApiDeps = {
   maxBodyBytes?: number
 }
 
-const ACTION_TYPES = new Set(['add-student', 'update-student', 'delete-student', 'import-wordbook', 'rename-wordbook', 'delete-wordbook', 'finish-lesson', 'finish-review', 'set-note', 'rebuild-review-plan', 'schedule-review', 'reschedule-review', 'delete-review', 'set-duration', 'set-lesson-comment', 'save-feedback'])
+const ACTION_TYPES = new Set(['add-student', 'update-student', 'delete-student', 'import-wordbook', 'rename-wordbook', 'update-word', 'delete-wordbook', 'finish-lesson', 'finish-review', 'set-note', 'rebuild-review-plan', 'schedule-review', 'reschedule-review', 'postpone-overdue-reviews', 'delete-review', 'set-duration', 'set-lesson-comment', 'save-feedback'])
 
 /**
  * 只认 127.0.0.1 和 localhost。别的网页可以用"DNS 重绑定"让自己的域名指向本机，

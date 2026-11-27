@@ -1,5 +1,5 @@
 import type { SheetInput, PdfFonts } from './pdf'
-import { SHEET_LABEL, sheetFilename, zipFilename, type SheetTemplate } from './sheets'
+import { SHEET_LABEL, sheetFilename, type SheetTemplate } from './sheets'
 
 let fontCache: Promise<PdfFonts> | null = null
 
@@ -33,8 +33,8 @@ export type ExportRequest = {
   build: (template: SheetTemplate) => Pick<SheetInput, 'items' | 'withAnswers'> & { title?: string }
 }
 
-/** 生成并保存：选一个版本就是一个 PDF，选多个打成一个 zip。返回保存的文件名。 */
-export async function exportSheets({ student, date, templates, build }: ExportRequest): Promise<string> {
+/** 生成并逐个保存为独立的 PDF（不再打包成 zip）。返回所有保存的文件名。 */
+export async function exportSheets({ student, date, templates, build }: ExportRequest): Promise<string[]> {
   const [{ buildSheetPdf }, fonts] = await Promise.all([import('./pdf'), loadFonts()])
   const files: { name: string; bytes: Uint8Array }[] = []
   for (const template of templates) {
@@ -42,13 +42,9 @@ export async function exportSheets({ student, date, templates, build }: ExportRe
     const bytes = await buildSheetPdf({ title: part.title ?? `${student} · ${date} · ${SHEET_LABEL[template]}`, template, items: part.items, withAnswers: part.withAnswers }, fonts)
     files.push({ name: sheetFilename(student, date, template), bytes })
   }
-  if (files.length === 1) {
-    saveFile(files[0]!.bytes, files[0]!.name, 'application/pdf')
-    return files[0]!.name
+  for (let i = 0; i < files.length; i += 1) {
+    if (i > 0) await new Promise((resolve) => window.setTimeout(resolve, 150))
+    saveFile(files[i]!.bytes, files[i]!.name, 'application/pdf')
   }
-  const { zipSync } = await import('fflate')
-  const zipped = zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 0 }] as [Uint8Array, { level: 0 }]])))
-  const name = zipFilename(student, date)
-  saveFile(zipped, name, 'application/zip')
-  return name
+  return files.map((f) => f.name)
 }

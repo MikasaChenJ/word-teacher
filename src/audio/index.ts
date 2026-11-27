@@ -59,10 +59,11 @@ function loadBuffer(key: string): Promise<AudioBuffer> {
   return pending
 }
 
-function playBuffer(buffer: AudioBuffer) {
+function playBuffer(buffer: AudioBuffer, rate = 1) {
   const audio = getContext()
   const node = audio.createBufferSource()
   node.buffer = buffer
+  node.playbackRate.value = rate
   node.connect(audio.destination)
   node.onended = () => {
     if (source === node) source = null
@@ -71,15 +72,23 @@ function playBuffer(buffer: AudioBuffer) {
   node.start()
 }
 
-function speakWithBrowser(text: string) {
+function speakWithBrowser(text: string, rate = 1) {
   if (!('speechSynthesis' in window)) return
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = 'en-US'
-  utterance.rate = 0.85
+  utterance.rate = Math.max(0.5, Math.min(1.5, 0.85 * rate))
   // 明确选一个英文声音：Windows 上默认声音可能是中文的，念英文单词会很怪
   const voice = pickEnglishVoice(window.speechSynthesis.getVoices())
   if (voice) utterance.voice = voice
   window.speechSynthesis.speak(utterance)
+}
+
+/** 朗读英文短语或例句（直接走浏览器英文语音合成，不写入单词音频缓存）。 */
+export function speakSentence(text: string, rate = 1) {
+  const clean = text.trim()
+  if (!clean) return
+  stopVoice()
+  speakWithBrowser(clean, rate)
 }
 
 export function stopVoice() {
@@ -95,9 +104,10 @@ export function stopVoice() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel()
 }
 
-export function playVoice(text: string) {
+export function playVoice(text: string, options?: { rate?: number }) {
   const key = keyOf(text)
   if (!key) return
+  const rate = options?.rate ?? 1
   stopVoice()
   const mine = generation
   void getContext().resume()
@@ -105,7 +115,7 @@ export function playVoice(text: string) {
   const hit = buffers.get(key)
   if (hit) {
     remember(key, hit)
-    playBuffer(hit)
+    playBuffer(hit, rate)
     return
   }
 
@@ -113,7 +123,7 @@ export function playVoice(text: string) {
   const fallback = () => {
     if (started || mine !== generation) return
     started = true
-    speakWithBrowser(text.trim())
+    speakWithBrowser(text.trim(), rate)
   }
   const timer = window.setTimeout(fallback, FALLBACK_MS)
   loadBuffer(key).then(
@@ -121,7 +131,7 @@ export function playVoice(text: string) {
       window.clearTimeout(timer)
       if (started || mine !== generation) return
       started = true
-      playBuffer(buffer)
+      playBuffer(buffer, rate)
     },
     () => {
       window.clearTimeout(timer)

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildPretestWords, statusesOf, UNMASTERED_NOTE } from './data/progress'
 import type { Student } from './data/types'
 import { useAppData } from './data/useAppData'
@@ -54,6 +54,19 @@ function App() {
   const [agendaScroll, setAgendaScroll] = useState(0)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [pending, setPending] = useState<PendingStart | null>(null)
+  const [flashNotice, setFlashNotice] = useState<string | null>(null)
+  const flashTimer = useRef<number | null>(null)
+  const showToast = useCallback((message: string) => {
+    setFlashNotice(message)
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current)
+    flashTimer.current = window.setTimeout(() => {
+      flashTimer.current = null
+      setFlashNotice(null)
+    }, 2200)
+  }, [])
+  useEffect(() => () => {
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current)
+  }, [])
 
   const studentName = (id: string) => data.students.find((s) => s.id === id)?.name ?? LEGACY_NAME
   const activeStudentName = lesson ? studentName(lesson.studentId) : ''
@@ -96,7 +109,17 @@ function App() {
   if (status === 'loading') return <LoadingScreen />
   if (status === 'unavailable') return <ServiceDownScreen error={error} onRetry={() => void retry()} />
 
-  const toasts = <Toasts notice={notice} error={error} onDismissNotice={dismissNotice} onDismissError={dismissError} />
+  const toasts = (
+    <Toasts
+      notice={notice ?? flashNotice}
+      error={error}
+      onDismissNotice={() => {
+        if (notice) dismissNotice()
+        setFlashNotice(null)
+      }}
+      onDismissError={dismissError}
+    />
+  )
 
   const record = feedback?.kind === 'lesson' ? data.history.find((item) => item.id === feedback.lessonId) : undefined
   const feedbackStudentId = feedback?.kind === 'review' ? feedback.studentId : record?.studentId
@@ -165,6 +188,7 @@ function App() {
           onQuery={setAgendaQuery}
           scrollTop={agendaScroll}
           onFeedback={(studentId, date) => setFeedback({ kind: 'review', studentId, date })}
+          onToast={showToast}
           onBack={() => setRoute({ name: 'home' })}
           onReview={(taskId, scrollTop) => {
             setAgendaScroll(scrollTop)
@@ -194,6 +218,7 @@ function App() {
           onDiscard={discard}
           onLessonFeedback={(lessonId) => setFeedback({ kind: 'lesson', lessonId })}
           onReviewFeedback={(date) => setFeedback({ kind: 'review', studentId: route.id, date })}
+          onToast={showToast}
           onReview={(taskId) => setRoute({ name: 'review', taskId, from: 'student' })}
         />
       ) : (
@@ -201,6 +226,7 @@ function App() {
           data={data}
           info={info}
           dispatch={dispatch}
+          onToast={showToast}
           onReplaceAll={replaceAll}
           tab={tab}
           onTab={setTab}

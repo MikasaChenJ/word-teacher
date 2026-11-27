@@ -44,8 +44,8 @@
 .panel-right { position: absolute; right: 2rem; top: 1.5rem; z-index: 7; display: flex; align-items: center; gap: .7rem; }
 .student-name { font-size: 1.05rem; font-weight: 700; color: var(--green-deep); margin-right: .3rem; }
 .chip-btn, .timer-chip {
-  height: 2.6rem; display: inline-flex; align-items: center; gap: .35rem; padding: 0 1.1rem;
-  border: 0; border-radius: .7rem; background: rgba(255, 255, 255, .6);
+  height: 2.6rem; display: inline-flex; align-items: center; gap: .35rem; padding: 0 1.15rem;
+  border: 0; border-radius: 999px; background: rgba(255, 255, 255, .6);
   color: var(--green-deep); font-size: 1.05rem; font-weight: 700;
 }
 .chip-btn { cursor: pointer; }
@@ -188,11 +188,11 @@
 
 .row.is-speaking { box-shadow: 0 0 0 .22rem rgba(46, 160, 90, .35); }
 
-/* 抗遗忘课堂：只有词行滚动，页脚一直留在面板内。 */
+/* 抗遗忘课堂：与单词识记统一的白色胶囊词行，只有词行滚动，页脚一直留在面板内。 */
 .stage-review .stage-body { --list-w: 78rem; margin-top: 5.8rem; padding-bottom: .5rem; }
 .stage-review .word-list { gap: .53rem; }
-.stage-review .row { min-height: clamp(4.5rem, 10.3vh, 6.2rem); border-radius: .95rem; }
-.stage-review .row-main { min-height: inherit; border-radius: .8rem; padding: .35rem .55rem .35rem 1rem; }
+.stage-review .row { min-height: clamp(4.5rem, 10.3vh, 6.2rem); border-radius: 999px; }
+.stage-review .row-main { min-height: inherit; border-radius: 999px; padding: .35rem .55rem .35rem 1.7rem; }
 .stage-review .row-no { width: 1.85rem; text-align: center; }
 .stage-review :is(.row-en, .row-zh) { min-width: 0; overflow-wrap: anywhere; }
 .stage-review .row-en { font-size: clamp(1.65rem, 2.35vw, 2.55rem); }
@@ -216,8 +216,8 @@
   .stage-review .ribbon { width: min(21rem, 55%); }
   .stage-review .back-pill { left: .85rem; top: 1rem; }
   .stage-review .stage-body { margin-inline: .25rem; padding-inline: .6rem; }
-  .stage-review .row { padding-right: .3rem; }
-  .stage-review .row-main { padding-left: .5rem; column-gap: .45rem; }
+  .stage-review .row { padding-right: .55rem; }
+  .stage-review .row-main { padding-left: .95rem; column-gap: .45rem; }
   .stage-review .row-actions { gap: .35rem; }
   .stage-review .circle-btn { width: 2.7rem; height: 2.7rem; }
   .stage-review :is(.row-note-btn, .row-dict-btn) { margin-left: .13rem; width: 2.45rem; }
@@ -244,6 +244,10 @@
 .note-sheet header b { font-size: 1.7rem; font-weight: 650; overflow-wrap: anywhere; }
 .note-sheet header span { color: var(--green-deep); font-weight: 600; }
 .sheet-voice-btn { width: 2.2rem; height: 2.2rem; color: var(--green); }
+.sheet-slow-btn { height: 2rem; padding: 0 .65rem; border: .1rem solid #cfe6dd; border-radius: 999px; background: var(--mint-soft); color: var(--green-deep); font-size: .84rem; font-weight: 700; cursor: pointer; }
+.sheet-slow-btn:hover { background: var(--mint); }
+.stage-toggle { height: 3.3rem; padding: 0 1.25rem; font-size: 1.05rem; }
+.stage-toggle.is-on { background: #f5fdf9; color: var(--green-deep); box-shadow: inset 0 0 0 1.5px var(--green-deep), 0 .2rem 0 rgba(0, 0, 0, .12); }
 .sheet-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; padding: .28rem; border-radius: .9rem; background: var(--mint-soft); }
 .sheet-tab { position: relative; height: 2.45rem; border: 0; border-radius: .7rem; background: transparent; color: var(--ink-2); font-size: .98rem; font-weight: 700; cursor: pointer; transition: background-color .14s, color .14s; }
 .sheet-tab:hover:not(.is-active) { color: var(--green-deep); }
@@ -271,6 +275,9 @@
 .dict-item-text b { font-weight: 500; }
 .dict-pos { display: inline-block; align-self: flex-start; padding: .04rem .42rem; border-radius: .4rem; background: var(--mint-soft); color: var(--green-deep); font-size: .82rem; font-weight: 700; }
 .dict-sub { font-size: .9rem; color: var(--ink-2); }
+.dict-speak-btn { flex: none; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--green-deep); cursor: pointer; transition: background-color .12s; }
+.dict-speak-btn:hover { background: var(--mint-soft); }
+.dict-speak-btn .ico { width: 1.15rem; height: 1.15rem; }
 .dict-add-btn { flex: none; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--mint-soft); color: var(--green-deep); cursor: pointer; transition: background-color .12s; }
 .dict-add-btn:hover:not(:disabled) { background: var(--mint); }
 .dict-add-btn .ico { width: 1.15rem; height: 1.15rem; }

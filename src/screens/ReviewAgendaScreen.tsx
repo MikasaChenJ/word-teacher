@@ -13,12 +13,13 @@ type StudentRow = { name: string; entries: Entry[] }
 type Day = { rows: Map<string, StudentRow>; total: number; pending: number }
 type DayActions = { onReview: (id: string) => void; onEdit: (entry: Entry) => void }
 
-function collectDays(data: AppData, today: string, query: string) {
+function collectDays(data: AppData, today: string, query: string, hideDone: boolean) {
   const students = new Map(data.students.map((s) => [s.id, s.name]))
   const lessons = new Map(data.history.map((lesson) => [lesson.id, lesson.startedAt]))
   const search = query.trim().toLocaleLowerCase()
   const days = new Map<string, Day>([[today, { rows: new Map(), total: 0, pending: 0 }]])
   for (const task of data.reviews) {
+    if (hideDone && task.doneAt !== null) continue
     const name = students.get(task.studentId) ?? '学生资料缺失'
     if (search && !name.toLocaleLowerCase().includes(search)) continue
     const key = reviewState(task, today) === 'overdue' ? 'overdue' : task.dueOn
@@ -40,7 +41,7 @@ function collectDays(data: AppData, today: string, query: string) {
   return days
 }
 
-function AgendaDay({ label, day, overdue = false, onReview, onEdit, onFeedback }: DayActions & { label: string; day: Day; overdue?: boolean; onFeedback: (id: string, entries: Entry[]) => void }) {
+function AgendaDay({ label, day, overdue = false, onReview, onEdit, onFeedback, onPostpone }: DayActions & { label: string; day: Day; overdue?: boolean; onFeedback: (id: string, entries: Entry[]) => void; onPostpone?: (id: string, name: string) => void }) {
   const titleId = useId()
   return (
     <section className={`agenda-day${overdue ? ' is-overdue' : ''}`} aria-labelledby={titleId}>
@@ -80,7 +81,12 @@ function AgendaDay({ label, day, overdue = false, onReview, onEdit, onFeedback }
                   )
                 })}
               </ul>
-              <button type="button" className="text-link agenda-feedback" onClick={() => onFeedback(id, entries)}>复习反馈</button>
+              <div className="agenda-student-actions">
+                {overdue && onPostpone && (
+                  <button type="button" className="text-link agenda-postpone" onClick={() => onPostpone(id, name)}>顺延到今天</button>
+                )}
+                <button type="button" className="text-link agenda-feedback" onClick={() => onFeedback(id, entries)}>复习反馈</button>
+              </div>
             </li>
           ))}
         </ul>
@@ -98,12 +104,14 @@ type Props = {
   onReview: (id: string, scrollTop: number) => void
   onBack: () => void
   onFeedback: (studentId: string, date: string) => void
+  onToast?: (message: string) => void
 }
 
-export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, onReview, onBack, onFeedback }: Props) {
+export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, onReview, onBack, onFeedback, onToast }: Props) {
   const today = useToday()
   const tomorrow = addDays(today, 1)
-  const days = useMemo(() => collectDays(data, today, query), [data, today, query])
+  const [hideDone, setHideDone] = useState(false)
+  const days = useMemo(() => collectDays(data, today, query, hideDone), [data, hideDone, query, today])
   const dates = [...days.keys()].filter((key) => key !== 'overdue').sort()
   const future = dates.filter((date) => date >= today)
   const past = dates.filter((date) => date < today).reverse()
@@ -124,6 +132,14 @@ export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, 
     if (saved) setEditing(null)
   }
 
+  async function postponeStudent(studentId: string, name: string) {
+    if (saving) return
+    setSaving(true)
+    const ok = await dispatch({ type: 'postpone-overdue-reviews', studentId, today, targetDate: today })
+    setSaving(false)
+    if (ok) onToast?.(`已将「${name}」的逾期复习顺延到今天`)
+  }
+
   const actions: DayActions = { onReview: (id) => onReview(id, body.current?.scrollTop ?? 0), onEdit: setEditing }
   function openFeedback(id: string, date: string, entries: Entry[]) {
     const completedDates = entries.flatMap(({ task }) => task.doneAt === null ? [] : [localDate(task.doneAt)]).sort()
@@ -140,10 +156,15 @@ export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, 
     <AppShell title="抗遗忘日程" onBack={onBack} bodyRef={body}>
       <div className="review-agenda">
         <div className="agenda-toolbar">
-          <label className="agenda-search">
-            <Search className="ico" aria-hidden="true" />
-            <input className="input" type="search" aria-label="搜索学生" placeholder="搜索学生姓名" value={query} onChange={(event) => onQuery(event.target.value)} />
-          </label>
+          <div className="agenda-toolbar-left">
+            <label className="agenda-search">
+              <Search className="ico" aria-hidden="true" />
+              <input className="input" type="search" aria-label="搜索学生" placeholder="搜索学生姓名" value={query} onChange={(event) => onQuery(event.target.value)} />
+            </label>
+            <button type="button" className={`chip${hideDone ? ' is-on' : ''}`} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
+              隐藏已完成
+            </button>
+          </div>
           <ul className="agenda-legend" aria-label="图例">
             <li><i className="is-word" aria-hidden="true" />单词</li>
             <li><i className="is-done" aria-hidden="true" />完成</li>
@@ -151,7 +172,7 @@ export function ReviewAgendaScreen({ data, dispatch, query, onQuery, scrollTop, 
         </div>
         {noResults ? <p className="agenda-empty">没有找到该学生的复习安排</p> : (
           <>
-            {overdue && <AgendaDay label="逾期待复习" day={overdue} overdue onFeedback={(id) => onFeedback(id, today)} {...actions} />}
+            {overdue && <AgendaDay label="逾期待复习" day={overdue} overdue onPostpone={(id, name) => void postponeStudent(id, name)} onFeedback={(id) => onFeedback(id, today)} {...actions} />}
             {future.map(renderDay)}
             {past.length > 0 && (
               <details className="agenda-past">

@@ -37,13 +37,13 @@ export function ExportDialog({ student, date, record, words, notes, onClose }: P
     setError('')
     setDone('')
     try {
-      const name = await exportSheets({
+      const names = await exportSheets({
         student,
         date,
         templates,
         build: () => ({ items: sheetItems(record, words, notes, scope), withAnswers: answers }),
       })
-      setDone(`已导出：${name}`)
+      setDone(names.length > 1 ? `已分别导出 ${names.length} 个 PDF：${names.join('、')}` : `已导出：${names[0]}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : '导出失败')
     } finally {
@@ -85,7 +85,7 @@ export function ExportDialog({ student, date, record, words, notes, onClose }: P
         )}
 
         <p className="dialog-note export-note">
-          格式是 PDF。选了多个版本会打成一个压缩包。
+          格式是 PDF。选了多个版本会逐个分别导出（首次多文件下载时，请在浏览器提示里允许）。
           {templates.includes('en_with_notes') && Object.keys(notes).length === 0 && ' 你还没写过笔记，笔记版里只有单词。'}
         </p>
         {error && <p className="export-error" role="alert">{error}</p>}

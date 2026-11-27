@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import { canNext, eliminateWords, nextLabel } from '../lesson/reducer'
 import { eliminateCounts, isRoundCleared } from '../lesson/eliminate'
@@ -17,18 +18,48 @@ import type { StageProps } from './types'
  */
 export function Eliminate({ state, dispatch }: StageProps) {
   const elim = state.eliminate
-  if (!elim) return null
-  const byId = new Map(eliminateWords(state).map((w) => [w.id, w]))
-  const counts = eliminateCounts(elim)
-  const cleared = isRoundCleared(elim)
-  const listed = elim.order.filter((id) => elim.box[id] === 'pool' || elim.box[id] === 'judging')
-  const boxed = counts.correct + counts.wrong + counts.judging
+  const byId = useMemo(() => new Map(eliminateWords(state).map((w) => [w.id, w])), [state])
+  const listed = useMemo(() => (elim ? elim.order.filter((id) => elim.box[id] === 'pool' || elim.box[id] === 'judging') : []), [elim])
 
-  const judge = (correct: boolean) => {
+  const judge = useCallback((correct: boolean) => {
     playMarkTone(correct)
     stopVoice()
     dispatch({ type: 'elim-judge', correct })
-  }
+  }, [dispatch])
+
+  // 快捷键：空格/回车 展开或判对第一行，X/Backspace 判错进错词重来
+  useEffect(() => {
+    if (!elim) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+      const el = e.target as HTMLElement | null
+      if (el?.closest('input, textarea, select, [contenteditable="true"], .dialog, .note-sheet')) return
+      if (document.querySelector('.dialog, .note-sheet')) return
+      if (e.code === 'Space' || e.key === 'Enter') {
+        if (elim.judgingId) {
+          e.preventDefault()
+          judge(true)
+        } else if (listed[0]) {
+          const first = byId.get(listed[0])
+          if (first) {
+            e.preventDefault()
+            playVoice(first.word)
+            dispatch({ type: 'elim-place', id: first.id })
+          }
+        }
+      } else if ((e.key.toLowerCase() === 'x' || e.key === 'Backspace') && elim.judgingId) {
+        e.preventDefault()
+        judge(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [byId, dispatch, elim, judge, listed])
+
+  if (!elim) return null
+  const counts = eliminateCounts(elim)
+  const cleared = isRoundCleared(elim)
+  const boxed = counts.correct + counts.wrong + counts.judging
 
   return (
     <>

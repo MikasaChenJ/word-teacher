@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Archive, CalendarDays, ChevronRight, Pencil, Trash2, Volume2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Archive, CalendarDays, ChevronRight, Pencil, Search, Trash2, Volume2 } from 'lucide-react'
 import { ActiveLessonBanner } from '../components/ActiveLessonBanner'
 import { AppShell } from '../components/AppShell'
 import { Dialog } from '../components/Dialog'
@@ -17,6 +17,7 @@ import { ImportDialog, type ImportInput } from '../dialogs/ImportDialog'
 import { NewStudentDialog } from '../dialogs/NewStudentDialog'
 import { ReviewPlanDialog } from '../dialogs/ReviewPlanDialog'
 import { ConfirmDialog, PromptDialog } from '../dialogs/TextDialogs'
+import { WordbookDialog } from '../dialogs/WordbookDialog'
 import type { LessonState } from '../lesson/reducer'
 import type { Word } from '../lesson/types'
 import { clearVoiceCache, playVoice, voiceCacheStats, type VoiceCacheStats } from '../audio'
@@ -27,6 +28,7 @@ type Props = {
   data: AppData
   info: DataInfo | null
   dispatch: (action: DataAction) => Promise<boolean>
+  onToast?: (message: string) => void
   onReplaceAll: (data: AppData) => Promise<void>
   tab: HomeTab
   onTab: (tab: HomeTab) => void
@@ -43,16 +45,30 @@ type Dialog =
   | { kind: 'import' }
   | { kind: 'backup' }
   | { kind: 'rename-book'; id: string; name: string }
+  | { kind: 'browse-book'; id: string }
   | { kind: 'delete-book'; id: string }
   | { kind: 'review-lessons'; studentId: string; updatedLessonId?: string }
   | { kind: 'rebuild-review'; studentId: string; lessonId: string }
 
 const DEMO_ID = demo.id
 
-export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, activeLesson, activeStudentName, onOpenStudent, onOpenAgenda, onResume, onDiscard }: Props) {
+export function HomeScreen({ data, info, dispatch, onToast, onReplaceAll, tab, onTab, activeLesson, activeStudentName, onOpenStudent, onOpenAgenda, onResume, onDiscard }: Props) {
   const today = useToday()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [cache, setCache] = useState<VoiceCacheStats | null>(null)
+  const [studentQuery, setStudentQuery] = useState('')
+  const [onlyDue, setOnlyDue] = useState(false)
+
+  const filteredStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase()
+    return data.students.filter((student) => {
+      if (onlyDue && dueReviews(data, student.id, today).length === 0) return false
+      if (!q) return true
+      return student.name.toLowerCase().includes(q)
+        || (student.grade ?? '').toLowerCase().includes(q)
+        || student.note.toLowerCase().includes(q)
+    })
+  }, [data, onlyDue, studentQuery, today])
 
   useEffect(() => {
     if (tab === 'wordbooks') void voiceCacheStats().then(setCache)
@@ -89,6 +105,7 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
     )
 
   const deleting = dialog?.kind === 'delete-book' ? bookOf(dialog.id) : undefined
+  const browsing = dialog?.kind === 'browse-book' ? bookOf(dialog.id) : undefined
   const reviewStudent = dialog?.kind === 'review-lessons' || dialog?.kind === 'rebuild-review'
     ? data.students.find((s) => s.id === dialog.studentId) : undefined
   const reviewLessons = reviewStudent ? data.history.filter((r) => r.studentId === reviewStudent.id && r.studied.length > 0).sort((a, b) => b.startedAt - a.startedAt) : []
@@ -137,7 +154,31 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
               <small>{data.wordbooks.length === 0 ? '先到「词库」导入一本词库，再回来新建学生。' : '点下面的「新建学生」开始。'}</small>
             </div>
           )}
-          {data.students.map((student) => {
+          {data.students.length > 0 && (
+            <div className="home-filter">
+              <label className="home-search">
+                <Search className="ico" aria-hidden="true" />
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="搜索学生"
+                  placeholder="搜索姓名、年级或备注"
+                  value={studentQuery}
+                  onChange={(e) => setStudentQuery(e.target.value)}
+                />
+              </label>
+              <button type="button" className={`chip${onlyDue ? ' is-on' : ''}`} aria-pressed={onlyDue} onClick={() => setOnlyDue((v) => !v)}>
+                只看今日待复习
+              </button>
+            </div>
+          )}
+          {data.students.length > 0 && filteredStudents.length === 0 && (
+            <div className="empty">
+              <p>没有符合条件的学生</p>
+              <small>试试清空搜索词，或关闭「只看今日待复习」。</small>
+            </div>
+          )}
+          {filteredStudents.map((student) => {
             const book = bookOf(student.wordbookId)
             const progress = book ? wordbookProgress(book, statusesOf(data, student.id, book.id)) : null
             const unfinished = activeLesson?.studentId === student.id
@@ -182,13 +223,13 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
           {data.wordbooks.map((book) => {
             const users = data.students.filter((s) => s.wordbookId === book.id).length
             return (
-              <div key={book.id} className="s-row is-static">
-                <span className="s-main">
+              <div key={book.id} className="s-row is-book">
+                <button type="button" className="s-main wb-open-btn" title="查看和搜索词库词条" onClick={() => setDialog({ kind: 'browse-book', id: book.id })}>
                   <b className="s-name">{book.name}</b>
                   <span className="s-sub num">
                     {book.words.length} 个词条 · {wordbookUnits(book).length} 个单元 · {users} 个学生在用 · 导入于 {formatDate(book.importedAt)}
                   </span>
-                </span>
+                </button>
                 <button type="button" className="icon-btn" aria-label="重命名" title="重命名" onClick={() => setDialog({ kind: 'rename-book', id: book.id, name: book.name })}>
                   <Pencil className="ico" strokeWidth={2.2} />
                 </button>
@@ -263,6 +304,7 @@ export function HomeScreen({ data, info, dispatch, onReplaceAll, tab, onTab, act
       {dialog?.kind === 'rename-book' && (
         <PromptDialog title="重命名词库" initial={dialog.name} onSubmit={(name) => dispatch({ type: 'rename-wordbook', id: dialog.id, name })} onClose={() => setDialog(null)} />
       )}
+      {browsing && <WordbookDialog book={browsing} dispatch={dispatch} onToast={onToast} onClose={() => setDialog(null)} />}
       {deleting && (
         <ConfirmDialog
           title={`删除词库「${deleting.name}」？`}

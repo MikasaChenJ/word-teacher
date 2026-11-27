@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Plus, RefreshCw, Volume2, X } from 'lucide-react'
-import { playVoice } from '../audio'
+import { playVoice, speakSentence } from '../audio'
 import type { DataAction } from '../data/actions'
 import { NOTE_MAX } from '../data/types'
 import { lookupDict } from '../dict/client'
@@ -61,7 +61,7 @@ const SAVE_DELAY = 500
 
 type DictGroup = {
   title: string
-  items: { key: string; line: string; badge?: string; primary: string; secondary?: string }[]
+  items: { key: string; line: string; badge?: string; primary: string; secondary?: string; speakText?: string }[]
 }
 
 function buildDictGroups(entry: DictEntry): DictGroup[] {
@@ -104,6 +104,7 @@ function buildDictGroups(entry: DictEntry): DictGroup[] {
         line: `${p.headword}：${p.tran}`,
         primary: p.headword,
         secondary: p.tran,
+        speakText: p.headword,
       })),
     })
   }
@@ -115,6 +116,7 @@ function buildDictGroups(entry: DictEntry): DictGroup[] {
         line: `${ex.en}（${ex.zh}）`,
         primary: ex.en,
         secondary: ex.zh,
+        speakText: ex.en,
       })),
     })
   }
@@ -268,6 +270,9 @@ function WordSheet({
             <button type="button" className="icon-btn sheet-voice-btn" aria-label="播放发音" title="播放发音" onClick={() => playVoice(word.word)}>
               <Volume2 className="ico" strokeWidth={2.2} />
             </button>
+            <button type="button" className="sheet-slow-btn" title="0.75 倍慢速跟读" onClick={() => playVoice(word.word, { rate: 0.75 })}>
+              慢速
+            </button>
           </div>
           <span>{word.pos ? `${word.pos} ` : ''}{word.meaning}</span>
         </div>
@@ -340,6 +345,17 @@ function WordSheet({
                                 {item.secondary && <span className="dict-sub">{item.secondary}</span>}
                               </span>
                             </label>
+                            {item.speakText && (
+                              <button
+                                type="button"
+                                className="dict-speak-btn"
+                                aria-label={`朗读：${item.speakText}`}
+                                title="朗读"
+                                onClick={() => speakSentence(item.speakText!)}
+                              >
+                                <Volume2 className="ico" strokeWidth={2.2} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               className={`dict-add-btn${imported ? ' is-done' : ''}`}

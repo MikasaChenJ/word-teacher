@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { BookOpen, Search, Trash2, Volume2 } from 'lucide-react'
+import { playVoice } from '../audio'
 import { ActiveLessonBanner } from '../components/ActiveLessonBanner'
 import { AppShell } from '../components/AppShell'
 import type { DataAction } from '../data/actions'
@@ -31,19 +32,23 @@ type Props = {
   onReview: (taskId: string) => void
   onLessonFeedback: (lessonId: string) => void
   onReviewFeedback: (date: string) => void
+  onToast?: (message: string) => void
 }
 
 const NO_NOTES: Record<string, string> = {}
 const HISTORY_LIMIT = 30
 const HISTORY_PREVIEW = 3
 
-export function StudentScreen({ data, dispatch, studentId, activeLesson, activeStudentName, onBack, onStart, onResume, onDiscard, onReview, onLessonFeedback, onReviewFeedback }: Props) {
+type ProgressBucket = 'passed' | 'unmastered' | 'untouched' | 'all'
+
+export function StudentScreen({ data, dispatch, studentId, activeLesson, activeStudentName, onBack, onStart, onResume, onDiscard, onReview, onLessonFeedback, onReviewFeedback, onToast }: Props) {
   const student = data.students.find((s) => s.id === studentId)
   const [duration, setDuration] = useState<LessonDuration>(data.prefs.lastDuration)
   const [units, setUnits] = useState<string[]>([])
   const [name, setName] = useState(student?.name ?? '')
   const [confirm, setConfirm] = useState<'delete-student' | 'discard' | null>(null)
   const [showAllHistory, setShowAllHistory] = useState(false)
+  const [progressBucket, setProgressBucket] = useState<ProgressBucket | null>(null)
   // 抗遗忘的日期时间弹窗：给一节课新安排一次，或者改某一次的时间
   const [slotDialog, setSlotDialog] = useState<{ kind: 'new'; lessonId: string } | { kind: 'edit'; task: ReviewTask } | null>(null)
   const [exportRecord, setExportRecord] = useState<LessonRecord | null>(null)
@@ -78,8 +83,10 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
   function commitName() {
     const next = name.trim()
     if (!student) return
-    if (next && next !== student.name) dispatch({ type: 'update-student', id: student.id, patch: { name: next } })
-    else setName(student.name)
+    if (next && next !== student.name) {
+      dispatch({ type: 'update-student', id: student.id, patch: { name: next } })
+      onToast?.('已保存')
+    } else setName(student.name)
   }
 
   const toggleUnit = (u: string) => setUnits((cur) => (cur.includes(u) ? cur.filter((x) => x !== u) : [...cur, u]))
@@ -170,17 +177,31 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
 
       {progress && book && (
         <section className="card">
-          <h3>学习进度 <small>{book.name}</small></h3>
+          <h3>学习进度 <small>{book.name}（点下方数字可查看词表）</small></h3>
           <div className="big-bar" aria-label={`已过 ${progress.passed}，待巩固 ${progress.unmastered}，没学过 ${progress.untouched}`}>
             <span className="is-pass" style={{ width: `${(progress.passed / Math.max(progress.total, 1)) * 100}%` }} />
             <span className="is-weak" style={{ width: `${(progress.unmastered / Math.max(progress.total, 1)) * 100}%` }} />
           </div>
           <div className="stats num">
-            <div><b className="t-green">{progress.passed}</b><span>已过（会 / 已掌握）</span></div>
-            <div><b className="t-amber">{progress.unmastered}</b><span>待巩固（没掌握）</span></div>
-            <div><b>{progress.untouched}</b><span>还没学</span></div>
-            <div><b>{progress.total}</b><span>词库总数</span></div>
+            {([
+              ['passed', progress.passed, '已过（会 / 已掌握）', 't-green'],
+              ['unmastered', progress.unmastered, '待巩固（没掌握）', 't-amber'],
+              ['untouched', progress.untouched, '还没学', ''],
+              ['all', progress.total, '词库总数', ''],
+            ] as const).map(([bucket, count, label, tone]) => (
+              <button
+                key={bucket}
+                type="button"
+                className={`stat-btn${progressBucket === bucket ? ' is-open' : ''}`}
+                aria-expanded={progressBucket === bucket}
+                onClick={() => setProgressBucket((cur) => (cur === bucket ? null : bucket))}
+              >
+                <b className={tone || undefined}>{count}</b>
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
+          {progressBucket && <ProgressWords words={book.words} statuses={statuses} bucket={progressBucket} onClose={() => setProgressBucket(null)} />}
         </section>
       )}
 
@@ -227,19 +248,19 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
         <label className="field-row"><span>词库</span>
-          <select className="input" value={student.wordbookId ?? ''} onChange={(e) => { setUnits([]); dispatch({ type: 'update-student', id: student.id, patch: { wordbookId: e.target.value || null } }) }}>
+          <select className="input" value={student.wordbookId ?? ''} onChange={(e) => { setUnits([]); setProgressBucket(null); dispatch({ type: 'update-student', id: student.id, patch: { wordbookId: e.target.value || null } }); onToast?.('已保存') }}>
             <option value="">还没选</option>
             {data.wordbooks.map((b) => <option key={b.id} value={b.id}>{b.name}（{b.words.length} 词）</option>)}
           </select>
         </label>
         <label className="field-row"><span>年级</span>
-          <input className="input" defaultValue={student.grade ?? ''} maxLength={PROFILE_MAX} placeholder="可不填，比如高二" onBlur={(e) => e.target.value.trim() !== (student.grade ?? '') && dispatch({ type: 'update-student', id: student.id, patch: { grade: e.target.value } })} />
+          <input className="input" defaultValue={student.grade ?? ''} maxLength={PROFILE_MAX} placeholder="可不填，比如高二" onBlur={(e) => { if (e.target.value.trim() !== (student.grade ?? '')) { dispatch({ type: 'update-student', id: student.id, patch: { grade: e.target.value } }); onToast?.('已保存') } }} />
         </label>
         <label className="field-row"><span>代课老师</span>
-          <input className="input" defaultValue={student.teacher ?? ''} maxLength={PROFILE_MAX} placeholder="可不填，导出评价和反馈时用" onBlur={(e) => e.target.value.trim() !== (student.teacher ?? '') && dispatch({ type: 'update-student', id: student.id, patch: { teacher: e.target.value } })} />
+          <input className="input" defaultValue={student.teacher ?? ''} maxLength={PROFILE_MAX} placeholder="可不填，导出评价和反馈时用" onBlur={(e) => { if (e.target.value.trim() !== (student.teacher ?? '')) { dispatch({ type: 'update-student', id: student.id, patch: { teacher: e.target.value } }); onToast?.('已保存') } }} />
         </label>
         <label className="field-row"><span>备注</span>
-          <input className="input" defaultValue={student.note} placeholder="可不填" onBlur={(e) => e.target.value.trim() !== student.note && dispatch({ type: 'update-student', id: student.id, patch: { note: e.target.value } })} />
+          <input className="input" defaultValue={student.note} placeholder="可不填" onBlur={(e) => { if (e.target.value.trim() !== student.note) { dispatch({ type: 'update-student', id: student.id, patch: { note: e.target.value } }); onToast?.('已保存') } }} />
         </label>
         <p className="card-text muted">换词库不会丢进度：这个学生在每本词库里的进度是分开记的，换回来还在。</p>
         <button type="button" className="text-danger" onClick={() => setConfirm('delete-student')}><Trash2 className="ico" strokeWidth={2.2} />删除这个学生</button>
@@ -304,6 +325,68 @@ export function StudentScreen({ data, dispatch, studentId, activeLesson, activeS
   )
 }
 
+
+/** 点击学习进度统计项展开对应状态的词表，支持搜索、发音和打开详细释义/笔记。 */
+function ProgressWords({ words, statuses, bucket, onClose }: {
+  words: AppData['wordbooks'][number]['words']
+  statuses: Record<string, string>
+  bucket: ProgressBucket
+  onClose: () => void
+}) {
+  const ctx = useNotes()
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(50)
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return words.filter((w) => {
+      const s = statuses[w.id]
+      if (bucket === 'passed' && s !== 'known' && s !== 'learned') return false
+      if (bucket === 'unmastered' && s !== 'unmastered') return false
+      if (bucket === 'untouched' && s !== undefined) return false
+      if (!q) return true
+      return w.word.toLowerCase().includes(q) || w.meaning.toLowerCase().includes(q)
+    })
+  }, [bucket, query, statuses, words])
+
+  return (
+    <div className="progress-words">
+      <div className="progress-words-bar">
+        <label className="wb-search">
+          <Search className="ico" aria-hidden="true" />
+          <input className="input" type="search" aria-label="筛选进度词表" placeholder="搜索英文或中文" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(50) }} />
+        </label>
+        <button type="button" className="text-link" onClick={onClose}>收起词表</button>
+      </div>
+      {list.length === 0 ? (
+        <p className="card-text muted">这一类里没有单词。</p>
+      ) : (
+        <>
+          <ul className="progress-words-list">
+            {list.slice(0, limit).map((w) => (
+              <li key={w.id}>
+                <button type="button" className="wb-play" aria-label={`播放 ${w.word}`} title="播放发音" onClick={() => playVoice(w.word)}>
+                  <Volume2 className="ico" strokeWidth={2.2} />
+                </button>
+                <b lang="en">{w.word}</b>
+                <span className="muted">{w.pos ? `${w.pos} ` : ''}{w.meaning}</span>
+                {ctx && (
+                  <button type="button" className="wb-play" aria-label={`查看 ${w.word} 详细释义与笔记`} title="详细释义 / 笔记" onClick={() => ctx.open(w, 'dict')}>
+                    <BookOpen className="ico" strokeWidth={2.1} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {list.length > limit && (
+            <button type="button" className="text-link" onClick={() => setLimit((n) => n + 50)}>
+              再显示 {Math.min(50, list.length - limit)} 个词
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
 
 /** 这个学生写过的笔记，点一条打开笔记面板修改。 */
 function NotesList({ words, notes }: { words: AppData['wordbooks'][number]['words']; notes: Record<string, string> }) {

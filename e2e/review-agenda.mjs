@@ -109,8 +109,12 @@ test('总日程按日和学生展示旧任务，逾期不计入今天，改期�
   assert.equal((await savedData()).reviews.find((r) => r.id === timed.id).doneAt, null)
   await agenda(page).click()
   await tomorrow.getByRole('button', { name: /开始复习.*10:45/ }).click()
-  await page.getByRole('button', { name: '自动选择' }).click()
+  // 抗遗忘草稿自动恢复：之前自动选择的标记仍在，可直接提交
+  assert.equal(await page.locator('.ok.is-on').count(), 7)
   await page.getByRole('button', { name: '提交', exact: true }).click()
+  const fb = page.getByRole('dialog', { name: '英语复习反馈' })
+  await fb.waitFor()
+  await fb.getByRole('button', { name: '关闭', exact: true }).click()
   await tomorrow.locator('.agenda-card.is-done').waitFor()
   assert.match(await tomorrow.innerText(), /共 2 次.*待复习 1.*已完成 1/s)
 })

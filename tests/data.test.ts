@@ -466,6 +466,28 @@ describe('抗遗忘', () => {
     expect(reviewWords(data.reviews[0]!, makeWords(2)).map((w) => w.id)).toEqual(['w0|', 'w1|'])
   })
 
+  it('在线更新词条释义/音标保留原有 id 与学生进度；一键顺延逾期复习只动该学生的逾期未完成任务', () => {
+    const d = withStudent()
+    const lesson = lessonOf(d)
+    let data = dataReducer(d, { type: 'finish-lesson', lesson })
+    data = dataReducer(data, { type: 'update-word', wordbookId: 'B1', wordId: 'w0|', patch: { meaning: '新释义', phonetic: '/new/', pos: 'n.' } })
+    expect(data.wordbooks[0]!.words[0]).toMatchObject({ id: 'w0|', meaning: '新释义', phonetic: '/new/', pos: 'n.' })
+    expect(statusesOf(data, 'S1', 'B1')['w0|']).toBe('learned')
+    // 顺延逾期复习
+    const withOverdue: AppData = {
+      ...data,
+      reviews: [
+        { ...data.reviews[0]!, dueOn: '2026-04-01', doneAt: null },
+        { ...data.reviews[1]!, dueOn: '2026-04-02', doneAt: 123 },
+        { ...data.reviews[2]!, dueOn: '2026-05-10', doneAt: null },
+      ],
+    }
+    const postponed = dataReducer(withOverdue, { type: 'postpone-overdue-reviews', studentId: 'S1', today: '2026-05-01', targetDate: '2026-05-01' })
+    expect(postponed.reviews[0]!.dueOn).toBe('2026-05-01')
+    expect(postponed.reviews[1]!.dueOn).toBe('2026-04-02') // 已完成不动
+    expect(postponed.reviews[2]!.dueOn).toBe('2026-05-10') // 未逾期不动
+  })
+
   it('存档校验：旧数据文件没有 reviews 当作空；任务原样读回；旧版任务（带次数档位、没有时间）也能读；坏格式被拒绝', () => {
     const d = withStudent()
     const data = dataReducer(d, { type: 'finish-lesson', lesson: lessonOf(d) })

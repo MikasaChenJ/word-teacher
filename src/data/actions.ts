@@ -30,11 +30,13 @@ export type DataAction =
   | { type: 'import-wordbook'; mode: 'new'; id: string; name: string; words: Word[]; now: number }
   | { type: 'import-wordbook'; mode: 'update'; targetId: string; words: Word[]; now: number }
   | { type: 'rename-wordbook'; id: string; name: string }
+  | { type: 'update-word'; wordbookId: string; wordId: string; patch: { meaning?: string; phonetic?: string; pos?: string } }
   | { type: 'delete-wordbook'; id: string }
   | { type: 'finish-lesson'; lesson: LessonState; reviewPlan?: ReviewPlan }
   | { type: 'rebuild-review-plan'; studentId: string; lessonId: string; plan: ReviewPlan }
   | ({ type: 'schedule-review'; lessonId: string } & ReviewSlot)
   | ({ type: 'reschedule-review'; taskId: string } & ReviewSlot)
+  | { type: 'postpone-overdue-reviews'; studentId: string; today: string; targetDate: string }
   | { type: 'delete-review'; taskId: string }
   | ({ type: 'finish-review' } & FinishReview)
   /** 给一个单词写笔记；内容为空就是删掉笔记 */
@@ -103,6 +105,23 @@ export function dataReducer(data: AppData, action: DataAction): AppData {
       return { ...data, wordbooks: data.wordbooks.map((b) => (b.id === action.id ? { ...b, name } : b)) }
     }
 
+    case 'update-word': {
+      const book = data.wordbooks.find((b) => b.id === action.wordbookId)
+      if (!book) return data
+      let changed = false
+      const words = book.words.map((w) => {
+        if (w.id !== action.wordId) return w
+        const meaning = action.patch.meaning !== undefined ? action.patch.meaning.trim() : w.meaning
+        const phonetic = action.patch.phonetic !== undefined ? action.patch.phonetic.trim() : w.phonetic
+        const pos = action.patch.pos !== undefined ? action.patch.pos.trim() : w.pos
+        if (!meaning || (meaning === w.meaning && phonetic === w.phonetic && pos === w.pos)) return w
+        changed = true
+        return { ...w, meaning, phonetic, pos }
+      })
+      if (!changed) return data
+      return { ...data, wordbooks: data.wordbooks.map((b) => (b.id === book.id ? { ...b, words } : b)) }
+    }
+
     case 'delete-wordbook':
       // 学生的进度和历史记录保留：以后用同样的词条 id 重新导入，进度还能接上
       return {
@@ -122,6 +141,17 @@ export function dataReducer(data: AppData, action: DataAction): AppData {
 
     case 'reschedule-review':
       return rescheduleReview(data, { taskId: action.taskId, slot: { dueOn: action.dueOn, dueTime: action.dueTime } })
+
+    case 'postpone-overdue-reviews': {
+      if (!isLocalDate(action.today) || !isLocalDate(action.targetDate) || action.targetDate < action.today) return data
+      let changed = false
+      const reviews = data.reviews.map((t) => {
+        if (t.studentId !== action.studentId || t.doneAt !== null || t.dueOn >= action.today) return t
+        changed = true
+        return { ...t, dueOn: action.targetDate }
+      })
+      return changed ? { ...data, reviews } : data
+    }
 
     case 'delete-review':
       return deleteReview(data, action.taskId)
