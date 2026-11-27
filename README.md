@@ -73,4 +73,4 @@ npm run e2e:package     # 用打包产物运行浏览器测试
 
 打包默认输出到 `~/WordTeacher-release/`，包含 Windows、Mac 的 ZIP 和 `SHA256SUMS.txt`。打包脚本会校验官方 Node.js 运行时。开发和测试试验应使用独立的数据目录，避免覆盖教师的学生数据。
 
-开发者可阅读[开发交接文档](docs/HANDOFF.md)了解课堂规则、数据格式和打包原理。[在线版规划](docs/ONLINE_PLAN.md)记录未来的联网版本设计。随包分发的 Noto 字体按 [SIL Open Font License 1.1](public/fonts/OFL.txt) 授权。
+开发者可阅读[开发交接文档](docs/HANDOFF.md)了解课堂规则、数据格式和打包原理。[在线版规划](docs/ONLINE_PLAN.md)记录未来的联网版本设计，[阅读理解规划](docs/READING_PLAN.md)记录离线内置版阅读理解模块的设计方案。随包分发的 Noto 字体按 [SIL Open Font License 1.1](public/fonts/OFL.txt) 授权。
